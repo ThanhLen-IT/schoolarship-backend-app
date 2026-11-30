@@ -17,9 +17,12 @@ router.post('/duplicates/check', scholarshipController.checkDuplicates);
 router.get('/ai/status', ai.status);
 router.get('/ai/reviews', ai.list);
 router.post('/ai/reviews', ai.enqueue);
+router.post('/ai/reviews/batch', ai.enqueueFiltered);
 router.get('/:id/ai-review', ai.latest);
 router.post('/:id/ai-review', ai.enqueue);
 router.post('/:id/ai-review/apply', ai.apply);
+
+router.get('/sources', scholarshipController.getAdminScholarshipSources);
 
 // Lấy danh sách học bổng cho Web Admin
 router.get("/", scholarshipController.getAdminScholarships);

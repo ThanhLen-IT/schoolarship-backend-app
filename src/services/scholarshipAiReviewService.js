@@ -1,3 +1,4 @@
+const { buildFilters, getSortQuery } = require('../utils/scholarshipQuery');
 const { FIELDS, aiError, buildSource, sourceHash, processAiOutput } = require('../utils/scholarshipAiOutput');
 const { getAiConfig, generateReview } = require('./scholarshipAiProvider');
 const { duplicateError } = require('./scholarshipDuplicateService');
@@ -18,6 +19,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
     const active = await db.query("SELECT COUNT(*)::int AS count FROM scholarship_ai_reviews WHERE status IN ('queued', 'running')");
     if (active.rows[0].count >= 1000) throw aiError('AI_QUEUE_FULL', 'Hàng đợi đang đầy. Chờ các bài hiện tại xử lý xong.', 429);
     const reviews = [], skipped = [];
+    let activeCount = active.rows[0].count;
     for (const { id, adminId } of ids) {
       const found = await db.query('SELECT * FROM scholarships WHERE id = $1', [id]);
       const row = found.rows[0];
@@ -38,19 +40,47 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
           (previous.status === 'completed' && previous.source_hash === hash && previous.model === cfg.model))) {
         reviews.push(previous); continue;
       }
+      if (activeCount >= 1000) {
+        skipped.push({ scholarship_id: id, reason: 'Hàng đợi đang đầy. Chờ các bài hiện tại xử lý xong.' });
+        continue;
+      }
       const snapshot = { source, original: Object.fromEntries(FIELDS.map(field => [field, row[field] ?? null])) };
       const inserted = await db.query(
         `INSERT INTO scholarship_ai_reviews (scholarship_id, requested_by, source_hash, source_snapshot, model)
          VALUES ($1, $2, $3, $4::jsonb, $5) ON CONFLICT DO NOTHING RETURNING ${REVIEW_COLUMNS}`,
         [id, adminId, hash, JSON.stringify(snapshot), cfg.model],
       );
-      if (inserted.rows.length) reviews.push(inserted.rows[0]);
+      if (inserted.rows.length) { reviews.push(inserted.rows[0]); activeCount++; }
       else {
         const concurrent = await db.query(`SELECT ${REVIEW_COLUMNS} FROM scholarship_ai_reviews WHERE scholarship_id = $1 ORDER BY id DESC LIMIT 1`, [id]);
         if (concurrent.rows.length) reviews.push(concurrent.rows[0]);
       }
     }
     return { reviews, skipped };
+  }
+
+  async function enqueueFiltered({ filters = {}, limit = 200, adminId }) {
+    const allowed = ['search', 'status', 'continent', 'country', 'type', 'study_level',
+      'deadline_from', 'deadline_to', 'major', 'source_name', 'ai_filter', 'sort'];
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500 ||
+        !filters || typeof filters !== 'object' || Array.isArray(filters) ||
+        Object.entries(filters).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string') ||
+        (filters.status && filters.status !== 'pending')) {
+      throw aiError('AI_INVALID_FILTERS', 'Bộ lọc không hợp lệ; chỉ phân tích bài chờ duyệt, tối đa 500 bài/lượt.');
+    }
+    let selection;
+    try {
+      selection = buildFilters({ ...filters, status: 'pending', ai_filter: filters.ai_filter || 'unprocessed' });
+    } catch (error) {
+      throw aiError('AI_INVALID_FILTERS', error.message);
+    }
+    // Snapshot a bounded set of IDs before enqueuing: jobs changing AI state do
+    // not shift pagination and cause skipped or duplicated candidates.
+    const selected = await db.query(`SELECT id FROM scholarships ${selection.whereClause}
+      ORDER BY ${getSortQuery(filters.sort)} LIMIT $${selection.params.length + 1}`,
+    [...selection.params, limit]);
+    const result = await enqueue(selected.rows.map(row => ({ id: row.id, adminId })));
+    return { ...result, matched: selected.rows.length, limit };
   }
 
   async function latest(ids) {
@@ -153,7 +183,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
     timer = setTimeout(tick, 1000); timer.unref();
     return () => { stopped = true; clearTimeout(timer); };
   }
-  return { status, enqueue, latest, runNext, apply, startWorker };
+  return { status, enqueue, enqueueFiltered, latest, runNext, apply, startWorker };
 }
 
 module.exports = { createAiReviewService };

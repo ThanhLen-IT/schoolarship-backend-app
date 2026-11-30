@@ -39,6 +39,7 @@ test('deadline_from and deadline_to use parameterized inclusive SQL', async () =
     },
     '../utils/publicScholarship': { toPublicScholarship: row => row },
     '../utils/officialUrl': require('../src/utils/officialUrl'),
+    '../utils/scholarshipQuery': require('../src/utils/scholarshipQuery'),
     '../utils/scholarshipCycle': require('../src/utils/scholarshipCycle'),
     '../services/scholarshipDuplicateService': require('../src/services/scholarshipDuplicateService'),
     '../utils/scholarshipContent': {
@@ -66,6 +67,7 @@ test('invalid/reversed deadline range rejected with 400 before SQL', async () =>
     '../config/db': { async query() { count++; return { rows: [] }; } },
     '../utils/publicScholarship': { toPublicScholarship: row => row },
     '../utils/officialUrl': require('../src/utils/officialUrl'),
+    '../utils/scholarshipQuery': require('../src/utils/scholarshipQuery'),
     '../utils/scholarshipCycle': require('../src/utils/scholarshipCycle'),
     '../services/scholarshipDuplicateService': require('../src/services/scholarshipDuplicateService'),
     '../utils/scholarshipContent': {
