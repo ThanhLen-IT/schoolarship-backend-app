@@ -18,7 +18,7 @@ function load(env, { smtpError } = {}) {
   const calls = { http: [], options: [], messages: [], verify: 0 };
   const module = { exports: {} };
   vm.runInNewContext(readFileSync(path.join(__dirname, '../src/services/passwordResetEmailService.js'), 'utf8'), {
-    module, exports: module.exports, process: { env }, URL,
+    module, exports: module.exports, process: { env }, URL, URLSearchParams,
     require(name) {
       if (name === 'axios') return { async post(...args) { calls.http.push(args); } };
       if (name === '../utils/passwordResetEmailTemplate') return { passwordResetEmailTemplate };
@@ -113,4 +113,17 @@ test('SMTP diagnostic authenticates without sending a reset message', async () =
   assert.equal(calls.http.length, 0);
   const invalid = load({ ...smtpEnv, SMTP_PASS: '' });
   await assert.rejects(invalid.service.verifyPasswordResetSmtp(), { code: 'EMAIL_CONFIG' });
+});
+
+test('admin password reset uses its browser URL and hash-router token without changing the mobile deep link', async () => {
+  const { service, calls } = load({ ...smtpEnv, ADMIN_PASSWORD_RESET_URL: 'https://admin.example.test/#/authentication/reset-password' });
+  const token='ab'.repeat(32);
+  assert.equal(service.isPasswordResetEmailConfigured('admin'),true);
+  await service.sendPasswordResetEmail('admin@example.test',token,{audience:'admin'});
+  assert.ok(calls.messages[0].text.includes('https://admin.example.test/#/authentication/reset-password?token='+token));
+  assert.ok(calls.messages[0].text.includes('webadmin'));
+  assert.ok(!calls.messages[0].text.includes('ô token/liên kết'));
+  await service.sendPasswordResetEmail('user@example.test',token);
+  assert.ok(calls.messages[1].text.includes('scholarship://reset-password?token='+token));
+  assert.equal(load(smtpEnv).service.isPasswordResetEmailConfigured('admin'),false);
 });

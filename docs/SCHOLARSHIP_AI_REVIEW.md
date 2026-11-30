@@ -72,8 +72,8 @@ Nguồn áp dụng cho cả rows và total, trước phân trang. Endpoint batch
 được cho phép và giá trị chuỗi; từ chối status khác pending, limit không nguyên/ngoài 1–500,
 bộ lọc AI/ngày không hợp lệ. Mọi endpoint trên yêu cầu admin JWT.
 
-Cập nhật backend/webadmin nhánh `feat/admin-source-ai-batch`; restart backend và webadmin.
-Không thay đổi schema/dependency, không cần tạo lại DB hay chạy migration riêng cho batch/lọc nguồn.
+Cập nhật backend/webadmin nhánh `feat/admin-console-completion`; restart backend và webadmin.
+Có bảng tiến độ lô AI và giám sát mới: chạy npm run migrate:mobile trước khi restart. Không tạo lại DB. Chi tiết tại docs/ADMIN_COMPLETION.md.
 
 `apply` chỉ lấy giá trị đã kiểm tra trong DB, không nhận giá trị do client gửi; giữ `pending` và HTML gốc.
 Lịch sử lưu admin yêu cầu, model, thời điểm, kết quả, admin áp dụng và các trường đã chọn.

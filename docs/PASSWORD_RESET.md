@@ -113,3 +113,14 @@ The new password must be 8-72 UTF-8 bytes.
 - Add IP-based rate limiting and consider JWT revocation upon password change
   before production launch.
 - Do not store or log reset tokens in Analytics or application logs.
+
+## Webadmin recovery and password sessions
+
+Use `ADMIN_PASSWORD_RESET_URL="http://localhost:3000/#/authentication/reset-password"`
+(or your deployed webadmin origin), separately from the Android PASSWORD_RESET_URL.
+Quotes are required because dotenv treats an unquoted # as a comment. Admin recovery
+uses POST /api/auth/admin/forgot-password and only sends to active admin accounts.
+The reset page calls /api/auth/reset-password with the one-time token.
+POST /api/auth/change-password requires authentication/current_password/new_password.
+Run npm run migrate:mobile to install token-version revocation: changing a password
+invalidates existing JWTs. See docs/ADMIN_COMPLETION.md for the complete deployment.

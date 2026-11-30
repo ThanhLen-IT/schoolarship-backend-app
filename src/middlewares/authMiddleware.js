@@ -22,7 +22,7 @@ const verifyToken = async (req, res, next) => {
 
     try {
         const result = await pool.query(
-            'SELECT id, email, role, is_mentor, is_active FROM users WHERE id = $1',
+            "SELECT id, email, role, is_mentor, is_active, COALESCE((to_jsonb(users)->>'token_version')::int, 0) AS token_version FROM users WHERE id = $1",
             [decoded.id]
         );
         const user = result.rows[0];
@@ -31,6 +31,9 @@ const verifyToken = async (req, res, next) => {
         }
         if (!user.is_active) {
             return res.status(403).json({ success: false, code: 'ACCOUNT_INACTIVE', message: 'Tài khoản đã bị vô hiệu hóa!' });
+        }
+        if (Number(decoded.v ?? 0) !== Number(user.token_version || 0)) {
+            return res.status(401).json({ success: false, message: 'Mật khẩu đã thay đổi. Vui lòng đăng nhập lại.' });
         }
         req.user = {
             id: user.id,

@@ -713,6 +713,7 @@ CREATE TRIGGER mobile_verification_notification AFTER UPDATE OF status
 -- declared varchar(20). Widen without changing existing records or statuses.
 
 ALTER TABLE public.scholarship_crawl_logs ALTER COLUMN status TYPE varchar(32);
+ALTER TABLE public.scholarship_crawl_logs ADD COLUMN IF NOT EXISTS skipped_count integer NOT NULL DEFAULT 0;
 
 -- Migration: 20261119_admin_review_audit.sql
 
@@ -754,6 +755,20 @@ CREATE INDEX IF NOT EXISTS scholarship_ai_reviews_latest
   ON public.scholarship_ai_reviews(scholarship_id, id DESC);
 CREATE INDEX IF NOT EXISTS scholarship_ai_reviews_queue
   ON public.scholarship_ai_reviews(id) WHERE status = 'queued';
+CREATE TABLE IF NOT EXISTS public.scholarship_ai_batches (
+  id uuid PRIMARY KEY,
+  requested_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+  filters jsonb NOT NULL DEFAULT '{}',
+  item_limit integer NOT NULL CHECK (item_limit BETWEEN 1 AND 500),
+  matched integer NOT NULL,
+  skipped jsonb NOT NULL DEFAULT '[]',
+  created_at timestamptz NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS public.scholarship_ai_batch_items (
+  batch_id uuid REFERENCES public.scholarship_ai_batches(id) ON DELETE CASCADE,
+  review_id bigint REFERENCES public.scholarship_ai_reviews(id) ON DELETE CASCADE,
+  PRIMARY KEY (batch_id, review_id)
+);
 
 -- Migration: 20261130_scholarship_official_url.sql
 -- This schema change is for the requested fresh database. Never silently turn
@@ -845,5 +860,44 @@ CREATE TRIGGER scholarship_duplicate_guard
   FOR EACH ROW EXECUTE FUNCTION public.guard_scholarship_duplicates();
 COMMENT ON COLUMN public.scholarships.scholarship_cycle IS
   'Confirmed edition/intake, e.g. 2027, 2026-2027 or 2027-dot-1. Never infer from deadline.';
+
+-- Migration: 20261130_admin_completion.sql
+
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0;
+CREATE OR REPLACE FUNCTION public.revoke_password_sessions() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.password_hash IS DISTINCT FROM OLD.password_hash THEN
+    NEW.token_version := OLD.token_version + 1;
+    NEW.reset_password_token := NULL;
+    NEW.reset_password_expires := NULL;
+  END IF;
+  RETURN NEW;
+END; $$;
+DROP TRIGGER IF EXISTS users_password_sessions ON public.users;
+CREATE TRIGGER users_password_sessions BEFORE UPDATE OF password_hash ON public.users
+FOR EACH ROW EXECUTE FUNCTION public.revoke_password_sessions();
+CREATE OR REPLACE FUNCTION public.invalidate_scholarship_ai() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF ROW(NEW.title, NEW.organization, NEW.country, NEW.continent, NEW.type, NEW.deadline, NEW.study_levels, NEW.majors, NEW.description, NEW.requirements, NEW.benefits, NEW.official_url, NEW.scholarship_cycle, NEW.source_url, NEW.source_name, NEW.original_content_html, NEW.content_html, NEW.status) IS DISTINCT FROM ROW(OLD.title, OLD.organization, OLD.country, OLD.continent, OLD.type, OLD.deadline, OLD.study_levels, OLD.majors, OLD.description, OLD.requirements, OLD.benefits, OLD.official_url, OLD.scholarship_cycle, OLD.source_url, OLD.source_name, OLD.original_content_html, OLD.content_html, OLD.status) THEN
+    UPDATE public.scholarship_ai_reviews SET status = 'stale'
+      WHERE scholarship_id = NEW.id AND status = 'completed';
+  END IF;
+  RETURN NEW;
+END; $$;
+DROP TRIGGER IF EXISTS scholarships_invalidate_ai ON public.scholarships;
+CREATE TRIGGER scholarships_invalidate_ai AFTER UPDATE ON public.scholarships
+FOR EACH ROW EXECUTE FUNCTION public.invalidate_scholarship_ai();
+CREATE TABLE IF NOT EXISTS public.monitoring_hourly (
+  instance_id uuid NOT NULL, hour timestamptz NOT NULL, data jsonb NOT NULL,
+  PRIMARY KEY(instance_id, hour)
+);
+CREATE TABLE IF NOT EXISTS public.monitoring_errors (
+  request_id text PRIMARY KEY, recorded_at timestamptz NOT NULL, data jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.monitoring_host_samples (
+  recorded_at timestamptz PRIMARY KEY, data jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS monitoring_hourly_time ON public.monitoring_hourly(hour);
+CREATE INDEX IF NOT EXISTS monitoring_errors_time ON public.monitoring_errors(recorded_at);
 
 COMMIT;

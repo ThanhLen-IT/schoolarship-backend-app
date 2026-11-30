@@ -23,4 +23,18 @@ CREATE INDEX IF NOT EXISTS scholarship_ai_reviews_latest
   ON public.scholarship_ai_reviews(scholarship_id, id DESC);
 CREATE INDEX IF NOT EXISTS scholarship_ai_reviews_queue
   ON public.scholarship_ai_reviews(id) WHERE status = 'queued';
+CREATE TABLE IF NOT EXISTS public.scholarship_ai_batches (
+  id uuid PRIMARY KEY,
+  requested_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+  filters jsonb NOT NULL DEFAULT '{}',
+  item_limit integer NOT NULL CHECK (item_limit BETWEEN 1 AND 500),
+  matched integer NOT NULL,
+  skipped jsonb NOT NULL DEFAULT '[]',
+  created_at timestamptz NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS public.scholarship_ai_batch_items (
+  batch_id uuid REFERENCES public.scholarship_ai_batches(id) ON DELETE CASCADE,
+  review_id bigint REFERENCES public.scholarship_ai_reviews(id) ON DELETE CASCADE,
+  PRIMARY KEY (batch_id, review_id)
+);
 COMMIT;

@@ -4,7 +4,7 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function passwordResetEmailTemplate(resetLink) {
+function passwordResetEmailTemplate(resetLink, { audience } = {}) {
   const link = escapeHtml(resetLink);
   return {
     subject: 'Đặt lại mật khẩu tài khoản Global Success',
@@ -20,7 +20,7 @@ Mở liên kết dưới đây để tạo mật khẩu mới:
 ${resetLink}
 
 Liên kết có hiệu lực trong 15 phút và chỉ sử dụng được một lần.
-Nếu liên kết không mở được, hãy sao chép toàn bộ liên kết và dán vào ô token/liên kết trên màn hình đặt lại mật khẩu trong ứng dụng Global Success.
+${audience === 'admin' ? 'Nếu nút không hoạt động, sao chép toàn bộ liên kết và mở bằng trình duyệt đang dùng webadmin.' : 'Nếu liên kết không mở được, hãy sao chép toàn bộ liên kết và dán vào ô token/liên kết trên màn hình đặt lại mật khẩu trong ứng dụng Global Success.'}
 
 Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu hiện tại của bạn vẫn được giữ nguyên.
 Để bảo vệ tài khoản, không chia sẻ liên kết này với bất kỳ ai.
@@ -48,7 +48,7 @@ Email được gửi tự động, vui lòng không trả lời.`,
           </td></tr></table>
           <p style="margin:20px 0 24px;color:#475569;font-size:14px;line-height:23px;">Liên kết có hiệu lực trong <strong>15 phút</strong> và chỉ sử dụng được <strong>một lần</strong>.</p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;"><tr><td style="padding:16px;">
-            <p style="margin:0 0 10px;font-size:13px;line-height:22px;color:#475569;">Nếu nút không hoạt động, sao chép toàn bộ liên kết dưới đây và dán vào ô <strong>token/liên kết</strong> trên màn hình đặt lại mật khẩu trong ứng dụng Global Success:</p>
+            <p style="margin:0 0 10px;font-size:13px;line-height:22px;color:#475569;">${audience === 'admin' ? 'Nếu nút không hoạt động, sao chép toàn bộ liên kết dưới đây và mở trong trình duyệt đang dùng webadmin:' : 'Nếu nút không hoạt động, sao chép toàn bộ liên kết dưới đây và dán vào ô <strong>token/liên kết</strong> trên màn hình đặt lại mật khẩu trong ứng dụng Global Success:'}</p>
             <p style="margin:0;font-size:12px;line-height:21px;word-break:break-all;overflow-wrap:anywhere;"><a href="${link}" style="color:#3830a3;text-decoration:underline;word-break:break-all;">${link}</a></p>
           </td></tr></table>
           <p style="margin:24px 0 12px;font-size:14px;line-height:24px;color:#475569;"><strong>Bạn không gửi yêu cầu này?</strong><br>Hãy bỏ qua email. Mật khẩu hiện tại của bạn vẫn được giữ nguyên.</p>
