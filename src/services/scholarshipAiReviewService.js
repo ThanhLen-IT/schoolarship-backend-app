@@ -1,5 +1,6 @@
 const { FIELDS, aiError, buildSource, sourceHash, processAiOutput } = require('../utils/scholarshipAiOutput');
 const { getAiConfig, generateReview } = require('./scholarshipAiProvider');
+const { duplicateError } = require('./scholarshipDuplicateService');
 
 const REVIEW_COLUMNS = 'id, scholarship_id, status, result, error_code, provider, model, created_at, finished_at, applied_fields, source_hash';
 
@@ -99,6 +100,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
 
   async function apply({ scholarshipId, reviewId, fields, adminId }) {
     const client = await db.connect();
+    let duplicateContext = { id: scholarshipId };
     try {
       await client.query('BEGIN');
       const found = await client.query('SELECT * FROM scholarship_ai_reviews WHERE id = $1 AND scholarship_id = $2 FOR UPDATE', [reviewId, scholarshipId]);
@@ -114,6 +116,9 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       if (changes.some(p => !p || !FIELDS.includes(p.field))) {
         throw aiError('AI_FIELD_BLOCKED', 'Chỉ được áp dụng các đề xuất hợp lệ, có thay đổi và có dẫn chứng.');
       }
+      duplicateContext = { id: scholarshipId,
+        officialUrl: changes.find(p => p.field === 'official_url')?.value ?? row.official_url,
+        cycle: changes.find(p => p.field === 'scholarship_cycle')?.value ?? row.scholarship_cycle };
       const params = changes.map(p => p.value);
       params.push(scholarshipId);
       const saved = await client.query(
@@ -128,6 +133,8 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       return saved.rows[0];
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
+      const conflict = await duplicateError(client, error, duplicateContext);
+      if (conflict) throw Object.assign(aiError('AI_' + conflict.code, conflict.publicMessage, 409), { duplicates: conflict.duplicates });
       throw error;
     } finally { client.release(); }
   }

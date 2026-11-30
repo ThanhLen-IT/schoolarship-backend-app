@@ -2,16 +2,17 @@ const { createHash } = require('node:crypto');
 const cheerio = require('cheerio');
 const { normalizeStudyLevels, isValidISODate, sanitizeScholarshipHtml } = require('./scholarshipContent');
 const { normalizeOfficialUrl, officialLinkCandidates } = require('./officialUrl');
+const { normalizeScholarshipCycle } = require('./scholarshipCycle');
 
 // Explicit allowlist: the model can never propose status, reviewer, source HTML or source URL changes.
 const FIELD_LIMITS = Object.freeze({
   title: 255, organization: 255, country: 100, continent: 100, type: 100,
-  deadline: 10, official_url: 2000, study_levels: 200, majors: 2000,
+  deadline: 10, official_url: 2000, scholarship_cycle: 80, study_levels: 200, majors: 2000,
   description: 6000, requirements: 6000, benefits: 6000,
 });
 const FIELDS = Object.keys(FIELD_LIMITS);
 const REQUIRED_FIELDS = ['title', 'country', 'study_levels', 'deadline', 'official_url'];
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 
 function aiError(code, message, status = 400) {
   return Object.assign(new Error(message), { code, publicMessage: message, status });
@@ -72,6 +73,11 @@ const responseSchema = {
 
 function normalizeValue(field, value) {
   const text = compact(value);
+  if (field === 'scholarship_cycle') {
+    const cycle = normalizeScholarshipCycle(text);
+    if (!cycle) throw new Error('Chưa xác định đợt/năm học bổng.');
+    return cycle;
+  }
   if (field === 'official_url') {
     const url = normalizeOfficialUrl(text);
     if (!url) throw new Error('Trang chính thức học bổng chưa có URL.');

@@ -1,5 +1,7 @@
 const pool = require("../config/db");
 const { normalizeOfficialUrl } = require('../utils/officialUrl');
+const { normalizeScholarshipCycle } = require('../utils/scholarshipCycle');
+const { respondDuplicate } = require('../services/scholarshipDuplicateService');
 const { normalizeStudyLevels, isValidISODate, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { approvePendingScholarship, rejectPendingScholarship } = require("../services/scholarshipApprovalService");
 
@@ -304,6 +306,7 @@ exports.getPendingScholarships = async (req, res) => {
                 requirements,
                 benefits,
                 official_url,
+                scholarship_cycle,
                 image_url,
                 source_url,
                 crawled_at,
@@ -376,6 +379,7 @@ exports.updateScholarship = async (req, res) => {
       "requirements",
       "benefits",
       "official_url",
+      'scholarship_cycle',
       "image_url",
       "majors",
       "study_levels",
@@ -395,6 +399,10 @@ exports.updateScholarship = async (req, res) => {
 
     if (fields.includes('official_url')) {
       try { req.body.official_url = normalizeOfficialUrl(req.body.official_url); }
+      catch (error) { return res.status(400).json({ success: false, message: error.message }); }
+    }
+    if (fields.includes('scholarship_cycle')) {
+      try { req.body.scholarship_cycle = normalizeScholarshipCycle(req.body.scholarship_cycle); }
       catch (error) { return res.status(400).json({ success: false, message: error.message }); }
     }
 
@@ -572,6 +580,7 @@ exports.updateScholarship = async (req, res) => {
     });
   } catch (error) {
     req.logError?.(error);
+    if (await respondDuplicate(res, pool, error, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (error.code === "22008" || error.code === "22007") {
       return res.status(400).json({
@@ -609,6 +618,7 @@ exports.approveScholarship = async (req, res) => {
     });
   } catch (error) {
     req.logError?.(error);
+    if (await respondDuplicate(res, pool, error, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
     return res.status(500).json({ success: false, message: "Không thể duyệt học bổng." });
   }
 };

@@ -41,6 +41,8 @@ function normalizeOfficialUrl(value) {
     }
   }
   if (url.href.length > 2000) throw invalidUrl();
+  if (!/^#!?\//.test(url.hash)) url.hash = '';
+  url.searchParams.sort();
   return url.href;
 }
 

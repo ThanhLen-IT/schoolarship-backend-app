@@ -10,10 +10,11 @@ const wrapper = 'https://l.facebook.com/l.php?u=' + encodeURIComponent(tracking)
 test('official URL unwraps known Facebook/Google wrappers and strips only known tracking parameters', () => {
   assert.equal(normalizeOfficialUrl(wrapper), destination);
   assert.equal(normalizeOfficialUrl('https://www.google.com/url?q=' + encodeURIComponent(wrapper)), destination);
-  assert.equal(normalizeOfficialUrl(destination + '?program=2027&lang=vi&utm_medium=social'), destination + '?program=2027&lang=vi');
+  assert.equal(normalizeOfficialUrl(destination + '?program=2027&lang=vi&utm_medium=social'), destination + '?lang=vi&program=2027');
   assert.equal(normalizeOfficialUrl(null), null);
   assert.equal(normalizeOfficialUrl('  '), null);
-  assert.equal(normalizeOfficialUrl(destination + '#eligibility'), destination + '#eligibility');
+  assert.equal(normalizeOfficialUrl(destination + '#eligibility'), destination);
+  assert.equal(normalizeOfficialUrl(destination + '#/program/2027'), destination + '#/program/2027');
 });
 
 test('official URL rejects form/social destinations, credentials, executable URLs and unresolved wrappers', () => {

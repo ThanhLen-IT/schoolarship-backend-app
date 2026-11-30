@@ -9,6 +9,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261119_admin_review_audit.sql',
   '20261130_scholarship_ai_reviews.sql',
   '20261130_scholarship_official_url.sql',
+  '20261130_scholarship_deduplication.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {

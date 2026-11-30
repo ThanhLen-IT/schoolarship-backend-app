@@ -25,6 +25,7 @@ Prefer the exact scholarship/program page over a generic homepage. Never select 
 Use source.official_links[].url for deterministically unwrapped links, with its evidence_url or the normalized URL as evidence; otherwise use an exact source link or literal URL.
 Tracking parameters may be removed by code. Do not invent a destination, follow links, claim a domain was verified, or infer a page from an institution name.
 If the article contains only application forms or no clearly identified official scholarship page, omit official_url and warn the administrator in Vietnamese.
+scholarship_cycle is the explicitly stated scholarship edition/intake, such as 2027, 2026-2027 or 2027-dot-1. Never infer the edition from the application deadline, publication date or current year. Omit if ambiguous; the admin confirms it before resolving duplicates.
 Never propose publication status, reviewer information, source URLs or HTML. Return no confidence score.`;
 
 async function generateReview(source, { fetchImpl = globalThis.fetch, config = getAiConfig() } = {}) {

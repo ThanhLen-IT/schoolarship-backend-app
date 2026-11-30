@@ -8,6 +8,7 @@
 | `official_url` | Trang thông tin chính thức của chương trình học bổng, do đơn vị cấp hoặc trường công bố; không phải form đăng ký. Có thể trống khi chưa có nguồn xác nhận. |
 
 `application_link` được thay bằng `official_url` trong schema, admin CRUD, public API, AI, webadmin và Android.
+Chống trùng theo URL chính thức và mã đợt/năm đã xác nhận được tích hợp trong schema mới; xem `SCHOLARSHIP_DUPLICATES.md`.
 Các bản Android/webadmin cũ cần cập nhật cùng bản backend này.
 Tên hiển thị mới: **Trang chính thức học bổng**.
 
