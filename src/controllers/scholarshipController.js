@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { normalizeOfficialUrl } = require("../utils/officialUrl");
 const { toPublicScholarship } = require("../utils/publicScholarship");
 const { normalizeStudyLevels: normalizeCanonicalStudyLevels, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { approvePendingScholarship, rejectPendingScholarship } = require("../services/scholarshipApprovalService");
@@ -483,6 +484,9 @@ exports.getAdminScholarshipById = async (req, res) => {
 // ======================================================
 
 exports.createScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const {
     title,
     organization,
@@ -493,7 +497,7 @@ exports.createScholarship = async (req, res) => {
     description,
     requirements,
     benefits,
-    application_link,
+    official_url,
     image_url,
     study_levels,
     majors,
@@ -550,7 +554,7 @@ exports.createScholarship = async (req, res) => {
                 description,
                 requirements,
                 benefits,
-                application_link,
+                official_url,
                 image_url,
                 study_levels,
                 majors,
@@ -577,7 +581,7 @@ exports.createScholarship = async (req, res) => {
         normalizeText(description),
         normalizeText(requirements),
         normalizeText(benefits),
-        normalizeText(application_link),
+        normalizeOfficialUrl(official_url),
         normalizeText(image_url),
         normalizedStudyLevels,
         normalizedMajors,
@@ -603,6 +607,7 @@ exports.createScholarship = async (req, res) => {
     }
 
     if (
+      err.code === 'INVALID_OFFICIAL_URL' ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||
@@ -628,6 +633,9 @@ exports.createScholarship = async (req, res) => {
 // ======================================================
 
 exports.updateScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const { id } = req.params;
 
   if (!isValidId(id)) {
@@ -652,7 +660,7 @@ exports.updateScholarship = async (req, res) => {
     description: "description",
     requirements: "requirements",
     benefits: "benefits",
-    application_link: "application_link",
+    official_url: "official_url",
     image_url: "image_url",
     study_levels: "study_levels",
     majors: "majors",
@@ -719,6 +727,8 @@ exports.updateScholarship = async (req, res) => {
         }
 
         value = value || null;
+      } else if (key === "official_url") {
+        value = normalizeOfficialUrl(value);
       } else if (key === "study_levels") {
         value = normalizeStudyLevels(value);
       } else if (key === "majors") {
@@ -777,6 +787,7 @@ exports.updateScholarship = async (req, res) => {
     }
 
     if (
+      err.code === 'INVALID_OFFICIAL_URL' ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||

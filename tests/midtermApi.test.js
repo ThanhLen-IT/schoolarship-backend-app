@@ -38,6 +38,7 @@ test('deadline_from and deadline_to use parameterized inclusive SQL', async () =
       }
     },
     '../utils/publicScholarship': { toPublicScholarship: row => row },
+    '../utils/officialUrl': require('../src/utils/officialUrl'),
     '../utils/scholarshipContent': {
       normalizeStudyLevels: val => val, sanitizeScholarshipHtml: x => x
     },
@@ -62,6 +63,7 @@ test('invalid/reversed deadline range rejected with 400 before SQL', async () =>
   const controller = loadController('src/controllers/scholarshipController.js', {
     '../config/db': { async query() { count++; return { rows: [] }; } },
     '../utils/publicScholarship': { toPublicScholarship: row => row },
+    '../utils/officialUrl': require('../src/utils/officialUrl'),
     '../utils/scholarshipContent': {
       normalizeStudyLevels: val => val, sanitizeScholarshipHtml: x => x
     },
