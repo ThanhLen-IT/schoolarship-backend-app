@@ -201,6 +201,27 @@ function buildFilters(queryParams, publicOnly = false) {
     addCondition(`? = ANY(COALESCE(majors, ARRAY[]::TEXT[]))`, major);
   }
 
+  // Admin can focus on exceptions across the entire result set, not only a page.
+  if (!publicOnly && queryParams.ai_filter) {
+    const predicates = {
+      active: "ai.status IN ('queued', 'running')",
+      needs_review: "ai.status = 'completed' AND ai.result->>'needs_review' = 'true'",
+      ready: "ai.status = 'completed' AND ai.result->>'needs_review' = 'false'",
+      failed: "ai.status IN ('failed', 'stale')",
+      applied: "ai.status = 'applied'",
+    };
+    if (queryParams.ai_filter === 'unprocessed') {
+      conditions.push('NOT EXISTS (SELECT 1 FROM scholarship_ai_reviews ai WHERE ai.scholarship_id = scholarships.id)');
+    } else if (Object.prototype.hasOwnProperty.call(predicates, queryParams.ai_filter)) {
+      conditions.push(`EXISTS (SELECT 1 FROM scholarship_ai_reviews ai
+        WHERE ai.scholarship_id = scholarships.id
+        AND ai.id = (SELECT MAX(latest.id) FROM scholarship_ai_reviews latest WHERE latest.scholarship_id = scholarships.id)
+        AND (${predicates[queryParams.ai_filter]}))`);
+    } else {
+      throw new Error('Bộ lọc AI không hợp lệ.');
+    }
+  }
+
   const whereClause =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
