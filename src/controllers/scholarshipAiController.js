@@ -40,6 +40,15 @@ exports.enqueue = async (req, res) => {
     });
   } catch (error) { fail(error, req, res); }
 };
+exports.enqueueFiltered = async (req, res) => {
+  try {
+    const data = await service.enqueueFiltered({
+      filters: req.body?.filters, limit: req.body?.limit, adminId: req.user.id,
+    });
+    res.status(data.reviews.length ? 202 : 200).json({ success: true,
+      message: data.matched ? 'Đã xử lý các bài khớp bộ lọc.' : 'Không có bài chờ duyệt khớp bộ lọc AI.', data });
+  } catch (error) { fail(error, req, res); }
+};
 exports.latest = async (req, res) => {
   try {
     const [id] = parseIds([req.params.id]);

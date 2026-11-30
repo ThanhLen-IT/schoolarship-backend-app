@@ -41,7 +41,11 @@ Không tự xuất bản, xóa học bổng, sửa source URL/HTML hoặc sửa 
 
 ## Hàng đợi và xử lý số lượng lớn
 
-- API nhận tối đa 100 ID/lượt; webadmin nhận các bài chờ duyệt trên trang hiện tại (20 bài/trang).
+- API gửi ID trực tiếp vẫn nhận tối đa 100 ID/lượt. Webadmin chọn 20/50/100 bài mỗi trang và có nút phân tích các bài chờ duyệt trên trang hiện tại.
+- Nút **Phân tích theo bộ lọc** chọn bài chờ duyệt trên mọi trang, mặc định 200 bài/lượt, có thể chọn 50/100/200/500. Backend lấy một tập ID cố định trước khi đưa vào queue; không lặp qua phân trang đang bị trạng thái AI thay đổi.
+- Bộ lọc nguồn dùng `source_name` chính xác sau khi bỏ khoảng trắng đầu/cuối. `GET /sources` lấy tên nguồn và số bài thực có trong DB, gồm cả nguồn nhập tay; không hardcode chỉ YBOX/UIT. Tất cả nhóm crawler YBOX cùng thuộc nguồn YBOX.
+- Nếu chưa chọn bộ lọc AI, batch dùng `unprocessed` để lượt sau lấy tiếp bài chưa phân tích. Nếu chọn trạng thái AI cụ thể, batch tôn trọng trạng thái đó; bài đã có kết quả phù hợp hoặc đang chạy có thể được dùng lại. Batch chỉ hỗ trợ trạng thái học bổng pending (hoặc bỏ trống); nguồn, từ khóa, quốc gia, loại, bậc học, ngành và khoảng deadline áp dụng giống danh sách admin.
+- Khi hết bài phù hợp, batch trả 200, `matched: 0`, không phát sinh job. Bài thiếu nội dung được báo skipped, không tự ghi nhận là đã phân tích.
 - Có thể gửi nhiều lượt cho 1.000 bài; không gửi cả 1.000 bài trong một prompt.
 - Queue được lưu trong PostgreSQL. Mỗi worker xử lý một bài, đợi 3 giây sau lượt xử lý; timeout API 45 giây.
 - Một học bổng chỉ có một lượt `queued/running`; kết quả gần nhất đã hoàn thành trên cùng dữ liệu và model được dùng lại, tránh gọi AI lặp.
@@ -54,12 +58,22 @@ Không tự xuất bản, xóa học bổng, sửa source URL/HTML hoặc sửa 
 
 | Method | URL sau `/api/admin/scholarships` | Nội dung |
 |---|---|---|
+| GET | `/sources` | Các nguồn thực có trong DB và tổng số bài theo nguồn (mọi trạng thái) |
 | GET | `/ai/status` | Cấu hình khả dụng và số lượng theo trạng thái, không trả key |
 | GET | `/ai/reviews?scholarship_ids=1,2` | Kết quả mới nhất của tối đa 100 bài |
 | POST | `/ai/reviews` | Body `{ "scholarship_ids": [1, 2] }`; 202 + reviews/skipped |
+| POST | `/ai/reviews/batch` | Body `{ "filters": { "source_name": "YBOX", "status": "pending" }, "limit": 200 }`; tối đa 500, 202 nếu có review hoặc 200 nếu không có bài; trả reviews/skipped/matched/limit |
 | GET | `/:id/ai-review` | Kết quả mới nhất hoặc `null` |
 | POST | `/:id/ai-review` | Xếp một bài vào hàng đợi hoặc lấy lại kết quả còn dùng được |
 | POST | `/:id/ai-review/apply` | Body `{ "review_id": "1", "fields": ["country", "study_levels"] }` |
+
+Danh sách admin hỗ trợ `GET /api/admin/scholarships?source_name=YBOX&page=1&limit=100`.
+Nguồn áp dụng cho cả rows và total, trước phân trang. Endpoint batch chỉ nhận các khóa bộ lọc
+được cho phép và giá trị chuỗi; từ chối status khác pending, limit không nguyên/ngoài 1–500,
+bộ lọc AI/ngày không hợp lệ. Mọi endpoint trên yêu cầu admin JWT.
+
+Cập nhật backend/webadmin nhánh `feat/admin-source-ai-batch`; restart backend và webadmin.
+Không thay đổi schema/dependency, không cần tạo lại DB hay chạy migration riêng cho batch/lọc nguồn.
 
 `apply` chỉ lấy giá trị đã kiểm tra trong DB, không nhận giá trị do client gửi; giữ `pending` và HTML gốc.
 Lịch sử lưu admin yêu cầu, model, thời điểm, kết quả, admin áp dụng và các trường đã chọn.
