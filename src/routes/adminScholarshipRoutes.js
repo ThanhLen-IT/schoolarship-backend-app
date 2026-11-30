@@ -13,6 +13,7 @@ const {
 router.use(verifyToken, authorizeRoles("admin"));
 
 const ai = require('../controllers/scholarshipAiController');
+router.post('/duplicates/check', scholarshipController.checkDuplicates);
 router.get('/ai/status', ai.status);
 router.get('/ai/reviews', ai.list);
 router.post('/ai/reviews', ai.enqueue);

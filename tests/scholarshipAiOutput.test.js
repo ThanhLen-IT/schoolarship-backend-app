@@ -25,7 +25,7 @@ test('normalizes evidence-backed fields and excludes ambiguous or invalid propos
     { field: 'study_levels', value: 'master, thạc sĩ', evidence: 'Master study in Australia.' },
     { field: 'deadline', value: '2027-02-30', evidence: 'Apply by April 30, 2027.' },
     { field: 'benefits', value: 'Sinh hoạt phí', evidence: 'invented source evidence' },
-    { field: 'application_link', value: 'https://evil.test/apply', evidence: 'Apply by April 30, 2027.' },
+    { field: 'official_url', value: 'https://evil.test/apply', evidence: 'Apply by April 30, 2027.' },
   ]), buildSource(row), row);
   assert.equal(output.proposals[0].value, 'Australia');
   assert.equal(output.proposals[0].applicable, true);

@@ -1,4 +1,7 @@
 const pool = require("../config/db");
+const { normalizeOfficialUrl } = require("../utils/officialUrl");
+const { normalizeScholarshipCycle } = require('../utils/scholarshipCycle');
+const { findDuplicates, respondDuplicate } = require('../services/scholarshipDuplicateService');
 const { toPublicScholarship } = require("../utils/publicScholarship");
 const { normalizeStudyLevels: normalizeCanonicalStudyLevels, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { approvePendingScholarship, rejectPendingScholarship } = require("../services/scholarshipApprovalService");
@@ -483,6 +486,9 @@ exports.getAdminScholarshipById = async (req, res) => {
 // ======================================================
 
 exports.createScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const {
     title,
     organization,
@@ -493,7 +499,8 @@ exports.createScholarship = async (req, res) => {
     description,
     requirements,
     benefits,
-    application_link,
+    official_url,
+    scholarship_cycle,
     image_url,
     study_levels,
     majors,
@@ -550,20 +557,21 @@ exports.createScholarship = async (req, res) => {
                 description,
                 requirements,
                 benefits,
-                application_link,
+                official_url,
                 image_url,
                 study_levels,
                 majors,
                 source_url,
                 source_name,
                 content_html,
+                scholarship_cycle,
                 status,
                 created_at,
                 updated_at
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9,
-                $10, $11, $12, $13, $14, $15, $16,
+                $10, $11, $12, $13, $14, $15, $16, $17,
                 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             )
             RETURNING *`,
@@ -577,13 +585,14 @@ exports.createScholarship = async (req, res) => {
         normalizeText(description),
         normalizeText(requirements),
         normalizeText(benefits),
-        normalizeText(application_link),
+        normalizeOfficialUrl(official_url),
         normalizeText(image_url),
         normalizedStudyLevels,
         normalizedMajors,
         normalizeText(source_url),
         normalizeText(source_name),
         sanitizeScholarshipHtml(content_html, source_url),
+        normalizeScholarshipCycle(scholarship_cycle),
       ],
     );
 
@@ -594,6 +603,7 @@ exports.createScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
       return res.status(409).json({
@@ -603,6 +613,7 @@ exports.createScholarship = async (req, res) => {
     }
 
     if (
+      ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||
@@ -628,6 +639,9 @@ exports.createScholarship = async (req, res) => {
 // ======================================================
 
 exports.updateScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const { id } = req.params;
 
   if (!isValidId(id)) {
@@ -652,7 +666,8 @@ exports.updateScholarship = async (req, res) => {
     description: "description",
     requirements: "requirements",
     benefits: "benefits",
-    application_link: "application_link",
+    official_url: "official_url",
+    scholarship_cycle: 'scholarship_cycle',
     image_url: "image_url",
     study_levels: "study_levels",
     majors: "majors",
@@ -719,6 +734,10 @@ exports.updateScholarship = async (req, res) => {
         }
 
         value = value || null;
+      } else if (key === "official_url") {
+        value = normalizeOfficialUrl(value);
+      } else if (key === 'scholarship_cycle') {
+        value = normalizeScholarshipCycle(value);
       } else if (key === "study_levels") {
         value = normalizeStudyLevels(value);
       } else if (key === "majors") {
@@ -768,6 +787,7 @@ exports.updateScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
       return res.status(409).json({
@@ -777,6 +797,7 @@ exports.updateScholarship = async (req, res) => {
     }
 
     if (
+      ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||
@@ -818,6 +839,7 @@ exports.approveScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
     return res.status(500).json({
       success: false, message: "Không thể duyệt học bổng."
     });
@@ -965,5 +987,21 @@ exports.deleteScholarship = async (req, res) => {
       success: false,
       message: "Không thể xóa học bổng.",
     });
+  }
+};
+
+// Admin-only check for the unsaved official URL and confirmed edition.
+exports.checkDuplicates = async (req, res) => {
+  const body = req.body || {};
+  const id = body.exclude_id == null ? null : Number(body.exclude_id);
+  if (id !== null && (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)) {
+    return res.status(400).json({ success: false, message: 'ID loại trừ không hợp lệ.' });
+  }
+  try {
+    const data = await findDuplicates(pool, { officialUrl: body.official_url, cycle: body.scholarship_cycle, id });
+    res.json({ success: true, data });
+  } catch (error) {
+    const invalid = ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(error.code);
+    res.status(invalid ? 400 : 500).json({ success: false, message: invalid ? error.message : 'Không thể kiểm tra trùng học bổng.' });
   }
 };

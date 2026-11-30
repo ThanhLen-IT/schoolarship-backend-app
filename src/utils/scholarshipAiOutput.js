@@ -1,16 +1,18 @@
 const { createHash } = require('node:crypto');
 const cheerio = require('cheerio');
 const { normalizeStudyLevels, isValidISODate, sanitizeScholarshipHtml } = require('./scholarshipContent');
+const { normalizeOfficialUrl, officialLinkCandidates } = require('./officialUrl');
+const { normalizeScholarshipCycle } = require('./scholarshipCycle');
 
 // Explicit allowlist: the model can never propose status, reviewer, source HTML or source URL changes.
 const FIELD_LIMITS = Object.freeze({
   title: 255, organization: 255, country: 100, continent: 100, type: 100,
-  deadline: 10, application_link: 2000, study_levels: 200, majors: 2000,
+  deadline: 10, official_url: 2000, scholarship_cycle: 80, study_levels: 200, majors: 2000,
   description: 6000, requirements: 6000, benefits: 6000,
 });
 const FIELDS = Object.keys(FIELD_LIMITS);
-const REQUIRED_FIELDS = ['title', 'country', 'study_levels', 'deadline', 'application_link'];
-const SCHEMA_VERSION = '1';
+const REQUIRED_FIELDS = ['title', 'country', 'study_levels', 'deadline', 'official_url'];
+const SCHEMA_VERSION = '3';
 
 function aiError(code, message, status = 400) {
   return Object.assign(new Error(message), { code, publicMessage: message, status });
@@ -43,6 +45,7 @@ function buildSource(row) {
     source_url: row.source_url || null,
     text: fullText.slice(0, 60000),
     links,
+    official_links: officialLinkCandidates(links),
     truncated: fullText.length > 60000,
   };
 }
@@ -70,13 +73,18 @@ const responseSchema = {
 
 function normalizeValue(field, value) {
   const text = compact(value);
+  if (field === 'scholarship_cycle') {
+    const cycle = normalizeScholarshipCycle(text);
+    if (!cycle) throw new Error('Chưa xác định đợt/năm học bổng.');
+    return cycle;
+  }
+  if (field === 'official_url') {
+    const url = normalizeOfficialUrl(text);
+    if (!url) throw new Error('Trang chính thức học bổng chưa có URL.');
+    return url;
+  }
   if (!text || text.length > FIELD_LIMITS[field]) throw new Error('Giá trị trống hoặc vượt độ dài cho phép.');
   if (field === 'deadline' && !isValidISODate(text)) throw new Error('Deadline không phải ngày YYYY-MM-DD hợp lệ.');
-  if (field === 'application_link') {
-    const url = new URL(text);
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Link ứng tuyển không hợp lệ.');
-    return url.href;
-  }
   if (field === 'study_levels') return normalizeStudyLevels(text);
   if (field === 'majors') return [...new Set(text.split(/[,;\n]/).map(v => v.trim()).filter(Boolean))];
   return text;
@@ -99,6 +107,8 @@ function processAiOutput(raw, source, original) {
   const warnings = [...raw.warnings];
   if (source.truncated) warnings.push('Nội dung quá dài: AI chỉ nhận 60.000 ký tự đầu.');
   const proposals = [];
+  const literalLinks = (source.text.match(/https?:\/\/[^\s<>"']+/g) || []).map(link => link.replace(/[.,;!]+$/, ''));
+  const officialLinks = officialLinkCandidates([...source.links, ...literalLinks]);
   const seen = new Set();
   for (const proposal of raw.proposals) {
     if (!proposal || !FIELDS.includes(proposal.field) || seen.has(proposal.field) ||
@@ -114,10 +124,11 @@ function processAiOutput(raw, source, original) {
     try { value = normalizeValue(field, proposal.value); }
     catch (error) { issue = error.message; }
     const evidenceFound = evidence.length >= 8 &&
-      (compact(source.text).includes(evidence) || source.links.some(link => compact(link) === evidence));
+      (compact(source.text).includes(evidence) || source.links.some(link => compact(link) === evidence) ||
+        (field === 'official_url' && officialLinks.some(link => link.url === evidence)));
     if (!evidenceFound) issue = 'Không tìm thấy đoạn dẫn chứng trong nội dung nguồn đã gửi.';
-    if (field === 'application_link' && value && !source.links.includes(value) && !source.text.includes(value)) {
-      issue = 'Link ứng tuyển không xuất hiện trong nội dung hoặc liên kết của nguồn.';
+    if (field === 'official_url' && value && !officialLinks.some(link => link.url === value)) {
+      issue = 'Trang chính thức không có trong nguồn hoặc không khớp URL đích được giải mã từ nguồn.';
     }
     if (raw.classification !== 'scholarship') issue = 'Bài chưa được xác định rõ là thông báo học bổng.';
     proposals.push({

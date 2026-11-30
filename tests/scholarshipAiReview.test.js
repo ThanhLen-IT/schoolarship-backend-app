@@ -42,7 +42,7 @@ test('AI review: real HTTP, durable PostgreSQL queue and selected-field apply', 
       { field: 'country', value: 'Australia', evidence: 'master study in Australia.' },
       { field: 'deadline', value: '2027-04-30', evidence: 'Apply by April 30, 2027.' },
       { field: 'study_levels', value: 'master', evidence: 'master study in Australia.' },
-      { field: 'application_link', value: 'https://example.test/apply', evidence: 'https://example.test/apply' },
+      { field: 'official_url', value: 'https://example.test/apply', evidence: 'https://example.test/apply' },
     ], warnings: [] };
   } });
   const app = express();
