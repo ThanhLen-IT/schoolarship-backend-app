@@ -11,17 +11,27 @@ const REGION = {
 const COMMON_YBOX_CONFIG = {
   sourceName: "YBOX",
   baseUrl: "https://ybox.vn",
+  maxItems: 100,
+  pagination: {
+    type: "infinite-scroll",
+    maxBatches: 40,
+    maxIdleRounds: 2,
+    waitTimeoutMs: 10000,
+    requestDelayMs: 1500,
+    triggerSelector: "#tmp-check",
+    totalSelector: ".col-md-9 h6.panel-title a.text-primary",
+  },
   steps: [
     {
       type: "waitForSelector",
-      selector: ".post--article",
+      selector: "#tmp-check",
       label: "Đợi danh sách bài viết tải xong",
       waitAfter: 1000,
     },
   ],
   selectors: {
     // Cào ở trang danh sách
-    item: ".post--article",
+    item: ".col-md-9 .post--article:not(.loading-articles)",
     title: "h2.post-title a",
     link: "h2.post-title a",
     deadline: ".due-date span",
@@ -46,12 +56,20 @@ const crawlConfigs = [
   },
   {
     ...COMMON_YBOX_CONFIG,
+    key: "ybox-all",
+    enabled: true,
+    sourceUrl: "https://ybox.vn/hoc-bong-du-hoc-tk-c2",
+    // All regions and levels; AI/Admin determine actual eligibility from the article.
+    defaults: { study_levels: ["unknown"] },
+    maxItems: 200,
+  },
+  {
+    ...COMMON_YBOX_CONFIG,
     key: "ybox-bachelor",
     enabled: true,
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-cu-nhan-tk-c2t3g1",
     defaults: { ...REGION.ASIA, study_level: "bachelor" },
-    maxItems: 10,
   },
   {
     ...COMMON_YBOX_CONFIG,
@@ -60,7 +78,6 @@ const crawlConfigs = [
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-thac-si-tk-c2t3g2",
     defaults: { ...REGION.ASIA, study_level: "master" },
-    maxItems: 10,
   },
   {
     ...COMMON_YBOX_CONFIG,
@@ -69,7 +86,6 @@ const crawlConfigs = [
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-tien-si-nghien-cuu-sinh-tk-c2t3g3",
     defaults: { ...REGION.ASIA, study_level: "doctoral" },
-    maxItems: 10,
   },
   {
     ...COMMON_YBOX_CONFIG,
@@ -78,7 +94,6 @@ const crawlConfigs = [
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-trao-doi-ngan-han-and-giao-luu-van-hoa-tk-c2t3g5",
     defaults: { ...REGION.ASIA, study_level: "other" },
-    maxItems: 10,
   },
 ];
 
