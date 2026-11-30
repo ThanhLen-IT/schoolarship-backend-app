@@ -104,9 +104,9 @@ test('crawler saves only article HTML, skips failed detail pages and reports com
   require.cache[browserKey] = { id: browserKey, filename: browserKey, loaded: true, exports: { async launch() { return browser; } } };
   delete require.cache[crawlerKey];
   const configs = require('../src/config/crawlerConfig');
-  assert.ok(configs.every(config => config.selectors.detailContent === '#post-content'));
+  assert.ok(configs.filter(config => config.sourceName === 'YBOX').every(config => config.selectors.detailContent === '#post-content'));
   const result = await require('../src/services/crawlerService').crawlScholarships({
-    ...configs[0], sourceUrl: 'https://ybox.vn/list', initialWait: 0, steps: [],
+    ...configs.find(config => config.key === 'ybox-bachelor'), sourceUrl: 'https://ybox.vn/list', initialWait: 0, steps: [],
     selectors: { item: '.post--article', title: 'h2 a', link: 'h2 a', detailContent: '#post-content' },
   });
   assert.deepEqual({ found: result.found, saved: result.saved, failed: result.failed, status: result.status },
