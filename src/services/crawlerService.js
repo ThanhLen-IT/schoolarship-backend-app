@@ -7,6 +7,7 @@ const cheerio = require("cheerio");
 const pool = require("../config/db");
 const { normalizeStudyLevels, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { isYboxSource, extractYboxArticle } = require("../utils/yboxContent");
+const { collectUitScholarships } = require("./uitForumCrawler");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,6 +23,7 @@ function validateConfig(config) {
     if (!config[field]) throw new Error(`Config thiếu trường "${field}"`);
   }
   const sel = config.selectors || {};
+  if (config.adapter === "uit-forum") return;
   if (!sel.item || !sel.link) {
     throw new Error(
       `Config "${config.key}" thiếu selectors.item hoặc selectors.link`,
@@ -209,46 +211,53 @@ async function crawlScholarships(config) {
     saved = 0,
     failed = 0;
   let browser = null;
+  let skipped = 0;
 
   try {
     console.log(`\n🚀 [${config.key}] Mở ${config.sourceName}...`);
-    browser = await puppeteer.launch({
-      headless: HEADLESS,
-      defaultViewport: null,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--start-maximized"],
-    });
+    let items;
+    if (config.adapter === "uit-forum") {
+      const result = await collectUitScholarships(config);
+      ({ items, found, failed, skipped } = result);
+    } else {
+      browser = await puppeteer.launch({
+        headless: HEADLESS,
+        defaultViewport: null,
+        args: ["--no-sandbox", "--disable-setuid-sandbox", "--start-maximized"],
+      });
 
-    // 1. Quét danh sách
-    const page = await browser.newPage();
-    await page.goto(config.sourceUrl, {
-      waitUntil: "networkidle2",
-      timeout: 60000,
-    });
-    await delay(config.initialWait ?? 3000);
+      // 1. Quét danh sách
+      const page = await browser.newPage();
+      await page.goto(config.sourceUrl, {
+        waitUntil: "networkidle2",
+        timeout: 60000,
+      });
+      await delay(config.initialWait ?? 3000);
 
-    await runSteps(page, config.steps);
+      await runSteps(page, config.steps);
 
-    const items = await collectItems(page, config);
-    found = items.length;
+      items = await collectItems(page, config);
+      found = items.length;
 
-    // 2. Chui vào từng link lấy HTML Detail
-    if (config.selectors.detailContent) {
-      for (let i = 0; i < items.length; i++) {
-        try {
-          items[i].html = await getDetailHtml(
-            page,
-            items[i].detailUrl,
-            config.selectors.detailContent,
-          );
-        } catch {
-          items[i].detailFailed = true;
+      // 2. Chui vào từng link lấy HTML Detail
+      if (config.selectors.detailContent) {
+        for (let i = 0; i < items.length; i++) {
+          try {
+            items[i].html = await getDetailHtml(
+              page,
+              items[i].detailUrl,
+              config.selectors.detailContent,
+            );
+          } catch {
+            items[i].detailFailed = true;
+          }
+          await delay(1500); // Tránh rate-limit
         }
-        await delay(1500); // Tránh rate-limit
       }
-    }
 
-    await browser.close();
-    browser = null;
+      await browser.close();
+      browser = null;
+    }
 
     // 3. Ghi vào database với các cột type ARRAY và HTML
     const d = config.defaults || {};
@@ -299,7 +308,7 @@ async function crawlScholarships(config) {
     console.log(
       `✅ [${config.key}] Xong! Bóc tách ${found} - lưu mới ${saved} - lỗi ${failed}.`,
     );
-    return { key: config.key, status: failed > 0 ? "completed_with_errors" : "completed", found, saved, failed };
+    return { key: config.key, status: failed > 0 ? "completed_with_errors" : "completed", found, saved, failed, skipped };
   } catch (error) {
     await pool.query(
       `UPDATE scholarship_crawl_logs

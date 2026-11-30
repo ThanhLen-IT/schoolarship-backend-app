@@ -32,6 +32,19 @@ const COMMON_YBOX_CONFIG = {
 
 const crawlConfigs = [
   {
+    key: "uit-forum",
+    sourceName: "UIT Forum",
+    adapter: "uit-forum",
+    enabled: true,
+    sourceUrl: "https://forum.uit.edu.vn/c/ho-tro-doi-song/hoc-bong-giai-thuong-giao-luu/31",
+    baseUrl: "https://forum.uit.edu.vn",
+    // Eligibility, destination and levels are extracted during review, not inferred from the host.
+    defaults: { study_levels: ["unknown"] },
+    maxItems: 100,
+    maxPages: 8,
+    requestDelayMs: 1000,
+  },
+  {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-bachelor",
     enabled: true,
