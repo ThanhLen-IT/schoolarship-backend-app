@@ -106,7 +106,7 @@ test('crawler saves only article HTML, skips failed detail pages and reports com
   const configs = require('../src/config/crawlerConfig');
   assert.ok(configs.filter(config => config.sourceName === 'YBOX').every(config => config.selectors.detailContent === '#post-content'));
   const result = await require('../src/services/crawlerService').crawlScholarships({
-    ...configs.find(config => config.key === 'ybox-bachelor'), sourceUrl: 'https://ybox.vn/list', initialWait: 0, steps: [],
+    ...configs.find(config => config.key === 'ybox-bachelor'), sourceUrl: 'https://ybox.vn/list', initialWait: 0, steps: [], pagination: null,
     selectors: { item: '.post--article', title: 'h2 a', link: 'h2 a', detailContent: '#post-content' },
   });
   assert.deepEqual({ found: result.found, saved: result.saved, failed: result.failed, status: result.status },
@@ -117,4 +117,54 @@ test('crawler saves only article HTML, skips failed detail pages and reports com
   assert.doesNotMatch(inserts[0].args[8], /<script|unsafe/);
   const finished = writes.filter(item => /UPDATE scholarship_crawl_logs/.test(item.sql)).at(-1);
   assert.equal(finished.args[4], 'completed_with_errors');
+});
+
+test('large crawls skip existing URLs before detail loading and persist partial-list warnings', { timeout: 10000 }, async t => {
+  const keys = ['../src/config/db', 'puppeteer', '../src/services/crawlerService'].map(value => require.resolve(value));
+  const previous = keys.map(key => require.cache[key]);
+  t.after(() => keys.forEach((key, index) => {
+    if (previous[index]) require.cache[key] = previous[index]; else delete require.cache[key];
+  }));
+  const writes = [], navigated = [];
+  const fakePool = { async query(sql, args) {
+    writes.push({ sql, args });
+    if (sql.startsWith('SELECT source_url')) {
+      assert.deepEqual(args[0], ['https://ybox.vn/hoc-bong/old', 'https://ybox.vn/hoc-bong/new']);
+      return { rows: [{ source_url: 'https://ybox.vn/hoc-bong/old' }] };
+    }
+    return { rows: [{ id: 1 }], rowCount: 1 };
+  } };
+  const fakePage = {
+    async goto(url) { navigated.push(url); },
+    url: () => 'https://ybox.vn/list',
+    async content() {
+      return ['old', 'new'].map(id => `<div class="post--article"><a class="community">@Học Bổng</a>` +
+        `<h2><a href="/hoc-bong/${id}">${id}</a></h2></div>`).join('');
+    },
+    async waitForSelector(selector) { assert.equal(selector, '#post-content'); },
+    async evaluate(fn, selector) { return selector === '#post-content' ? article : undefined; },
+    async waitForFunction() { const error = new Error('no new posts'); error.name = 'TimeoutError'; throw error; },
+  };
+  let closed = 0;
+  require.cache[keys[0]] = { loaded: true, exports: fakePool };
+  require.cache[keys[1]] = { loaded: true, exports: { async launch() {
+    return { async newPage() { return fakePage; }, async close() { closed++; } };
+  } } };
+  delete require.cache[keys[2]];
+  const source = require('../src/config/crawlerConfig').find(config => config.key === 'ybox-all');
+  const result = await require('../src/services/crawlerService').crawlScholarships({
+    ...source, sourceUrl: 'https://ybox.vn/list', initialWait: 0, steps: [],
+    pagination: { ...source.pagination, requestDelayMs: 0, waitTimeoutMs: 1 },
+    selectors: { item: '.post--article', title: 'h2 a', link: 'h2 a', detailContent: '#post-content' },
+  });
+  assert.deepEqual(navigated, ['https://ybox.vn/list', 'https://ybox.vn/hoc-bong/new']);
+  assert.equal(closed, 1);
+  assert.equal(result.found, 2);
+  assert.equal(result.saved, 1);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.failed, 1);
+  assert.equal(result.status, 'completed_with_errors');
+  assert.match(result.error, /chưa xác nhận hết danh sách/);
+  const finished = writes.find(write => /UPDATE scholarship_crawl_logs/.test(write.sql));
+  assert.equal(finished.args[5], result.error);
 });
