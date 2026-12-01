@@ -126,7 +126,7 @@ async function seedDemo(client, { password, apply = false, baseDate = new Date()
         description: i % 11 === 0 ? 'Học bổng thử nghiệm.' : 'Chương trình giả lập dành cho sinh viên muốn học tập và nghiên cứu trong môi trường quốc tế. '.repeat(5),
         requirements: i % 9 === 0 ? null : 'Bảng điểm; CV; bài luận cá nhân; chứng chỉ ngoại ngữ phù hợp.',
         benefits: 'Hỗ trợ học phí và hướng dẫn chuẩn bị hồ sơ (dữ liệu thử nghiệm).',
-        application_link: PREFIX + '/apply/' + (i + 1), source_url: PREFIX + '/scholarships/' + (i + 1),
+        official_url: PREFIX + '/official/' + (i + 1), source_url: PREFIX + '/scholarships/' + (i + 1),
         source_name: '[DEMO] Global Success Fixtures', status, content_html: html, original_content_html: html,
         created_at: at(-45 + i % 25), updated_at: at(-4), crawled_at: at(-45 + i % 25),
         reviewed_by: status === 'pending' ? null : admin.id, reviewed_at: status === 'pending' ? null : at(-44 + i % 25),

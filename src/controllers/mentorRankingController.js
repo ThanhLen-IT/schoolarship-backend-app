@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { WEIGHTS, MIN_SAMPLE_SIZE, rankMentors } = require('../utils/mentorRanking');
+const RANKING_LIMIT = 8;
 
 function positiveId(value) {
   const id = Number(value);
@@ -11,14 +12,15 @@ const rankingQuery = "WITH approved_mentors AS (\n  SELECT u.id AS mentor_id, u.
 exports.getRanking = async (req, res) => {
   const scholarshipId = positiveId(req.query?.scholarship_id);
   const page = req.query?.page === undefined ? 1 : Number(req.query.page);
-  const limit = req.query?.limit === undefined ? 20 : Number(req.query.limit);
+  const requestedLimit = req.query?.limit === undefined ? RANKING_LIMIT : Number(req.query.limit);
   if (!scholarshipId || !Number.isSafeInteger(page) || page < 1 || page > 100000 ||
-      !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      !Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
     return res.status(400).json({
       success: false,
       message: 'Cần scholarship_id nguyên dương, page >= 1 và limit từ 1 đến 100.'
     });
   }
+  const limit = Math.min(requestedLimit, RANKING_LIMIT);
 
   try {
     const scholarship = await pool.query(
@@ -32,14 +34,27 @@ exports.getRanking = async (req, res) => {
       });
     }
 
-    const records = await pool.query(rankingQuery, [scholarshipId]);
-    const ranking = rankMentors(records.rows);
+    // Refresh the roster on every request so revoked approvals, inactive users
+    // and changed handles never survive the metrics cache.
+    const roster = await pool.query(`SELECT u.id,u.full_name,u.username,u.avatar_url,u.university
+      FROM users u WHERE u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE
+      AND EXISTS(SELECT 1 FROM mentor_verifications mv WHERE mv.user_id=u.id
+        AND mv.scholarship_id=$1 AND mv.status='approved') ORDER BY u.id`, [scholarshipId]);
+    let all = getCachedRanking(scholarshipId);
+    const signature = JSON.stringify(roster.rows);
+    if (!all || rankingCache.get(scholarshipId).signature !== signature) {
+      const records = await pool.query(rankingQuery, [scholarshipId]);
+      all = rankMentors(records.rows);
+      setCachedRanking(scholarshipId, all, signature);
+    }
+    const ranking = all.filter(mentor => mentor.rank !== null).slice(0, RANKING_LIMIT);
     const offset = (page - 1) * limit;
     return res.json({
       success: true,
       scholarship: scholarship.rows[0],
       weights: WEIGHTS,
       minimum_sample_size: MIN_SAMPLE_SIZE,
+      ranking_limit: RANKING_LIMIT,
       page,
       limit,
       total: ranking.length,
@@ -54,35 +69,42 @@ exports.getRanking = async (req, res) => {
     });
   }
 };
-const RANKING_CACHE_TTL_MS = 30 * 60 * 1000; // 30 phút
+const RANKING_CACHE_TTL_MS = 30 * 60 * 1000;
 const rankingCache = new Map();
-
-function getCachedRanking(scholarshipId) {
-  const entry = rankingCache.get(scholarshipId);
-  if (!entry) return null;
-  if (Date.now() - entry.updatedAt > RANKING_CACHE_TTL_MS) {
-    rankingCache.delete(scholarshipId);
-    return null;
-  }
+let refreshTimer;
+function getCachedRanking(id) {
+  const entry = rankingCache.get(id);
+  if (!entry || Date.now() - entry.updatedAt >= RANKING_CACHE_TTL_MS) return null;
+  entry.accessedAt = Date.now();
   return entry.data;
 }
-
-function setCachedRanking(scholarshipId, data) {
-  rankingCache.set(scholarshipId, { data, updatedAt: Date.now() });
+function setCachedRanking(id, data, signature) {
+  if (!rankingCache.has(id) && rankingCache.size >= 100) rankingCache.delete(rankingCache.keys().next().value);
+  rankingCache.set(id, { data, signature, updatedAt: Date.now(), accessedAt: Date.now() });
 }
-
-// Background Worker chạy định kỳ 30 phút/lần để làm mới cache bảng xếp hạng
-function startRankingCronJob() {
-  setInterval(async () => {
-    try {
-      for (const scholarshipId of rankingCache.keys()) {
-        const records = await pool.query(rankingQuery, [scholarshipId]);
-        const ranking = rankMentors(records.rows);
-        setCachedRanking(scholarshipId, ranking);
-      }
-      console.log(`[CronJob 30m] Đã cập nhật lại ${rankingCache.size} bảng xếp hạng Mentor.`);
-    } catch (err) {
-      console.error('[CronJob 30m] Lỗi cập nhật bảng xếp hạng:', err.message);
+exports.invalidateCache = () => rankingCache.clear();
+exports.invalidateAfterWrite = (req, res, next) => {
+  res.on('finish', () => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && res.statusCode >= 200 && res.statusCode < 300)
+      rankingCache.clear();
+  });
+  next();
+};
+exports.startRankingCronJob = () => {
+  if (refreshTimer) return refreshTimer;
+  refreshTimer = setInterval(async () => {
+    for (const [id, entry] of rankingCache) {
+      if (Date.now() - entry.accessedAt > RANKING_CACHE_TTL_MS) { rankingCache.delete(id); continue; }
+      try {
+        const rows = await pool.query(rankingQuery, [id]);
+        if (rankingCache.get(id) === entry) {
+          entry.data = rankMentors(rows.rows);
+          entry.updatedAt = Date.now();
+        }
+      } catch { rankingCache.delete(id); }
     }
-  }, RANKING_CACHE_TTL_MS).unref();
-}
+  }, RANKING_CACHE_TTL_MS);
+  refreshTimer.unref();
+  return refreshTimer;
+};
+exports.stopRankingCronJob = () => { clearInterval(refreshTimer); refreshTimer = null; };

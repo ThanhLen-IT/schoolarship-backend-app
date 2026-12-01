@@ -1,49 +1,51 @@
 const pool = require('../config/db');
+const { normalizeStudyLevels } = require('../utils/scholarshipContent');
 const { generateScholarshipRecommendations } = require('../services/aiService');
 
 exports.recommendScholarships = async (req, res) => {
+  const input = req.method === 'GET' ? req.query : req.body;
+  const limit = input?.limit === undefined ? 5 : Number(input.limit);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10)
+    return res.status(400).json({ success: false, message: 'limit phải là số nguyên từ 1 đến 10.' });
   try {
-    const userId = req.user.id;
-    const limit = Math.min(10, Math.max(1, Number(req.body?.limit || req.query?.limit || 5)));
-
-    const userRes = await pool.query('SELECT * FROM users WHERE id = $1', [userId]);
-    if (!userRes.rows.length) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy thông tin người dùng.' });
+    const user = (await pool.query('SELECT id,major,skills,bio FROM users WHERE id=$1', [req.user.id])).rows[0];
+    if (!user) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
+    const profile = { major: user.major || null, skills: user.skills || [], study_level: null, target_country: null, gpa: null };
+    for (const field of ['major', 'target_country']) {
+      if (input?.[field] !== undefined) {
+        if (typeof input[field] !== 'string' || input[field].trim().length > 150)
+          return res.status(400).json({ success: false, message: field + ' không hợp lệ.' });
+        profile[field] = input[field].trim() || null;
+      }
     }
-
-    const rawUser = userRes.rows[0];
-    const userProfile = {
-      full_name: rawUser.full_name,
-      university: rawUser.university || null,
-      major: req.body?.major || rawUser.major || rawUser.field_of_study || null,
-      gpa: req.body?.gpa || rawUser.gpa || null,
-      study_level: req.body?.study_level || rawUser.study_level || null,
-      skills: req.body?.skills || rawUser.skills || rawUser.bio || null,
-      target_country: req.body?.target_country || rawUser.target_country || null
-    };
-
-    const schRes = await pool.query(
-      "SELECT * FROM scholarships WHERE status = 'published' ORDER BY created_at DESC LIMIT 30"
-    );
-
-    const recommendations = await generateScholarshipRecommendations(
-      userProfile,
-      schRes.rows,
-      limit
-    );
-
-    return res.json({
-      success: true,
-      engine: process.env.GEMINI_API_KEY ? 'gemini-ai' : 'smart-matching',
-      profile_used: userProfile,
-      total: recommendations.length,
-      data: recommendations
-    });
+    if (input?.study_level !== undefined) {
+      let levels;
+      try { levels = normalizeStudyLevels(input.study_level); } catch {
+        return res.status(400).json({ success: false, message: 'Bậc học không hợp lệ.' });
+      }
+      if (levels.length !== 1) return res.status(400).json({ success: false, message: 'Chỉ chọn một bậc học.' });
+      profile.study_level = levels[0] === 'unknown' || levels[0] === 'all' ? null : levels[0];
+    }
+    if (input?.skills !== undefined) {
+      const skills = typeof input.skills === 'string' ? input.skills.split(',').map(s => s.trim()).filter(Boolean) : input.skills;
+      if (!Array.isArray(skills) || skills.length > 30 || skills.some(s => typeof s !== 'string' || s.length > 80))
+        return res.status(400).json({ success: false, message: 'Kỹ năng không hợp lệ.' });
+      profile.skills = skills;
+    }
+    if (input?.gpa !== undefined && input.gpa !== null) {
+      const gpa = Number(input.gpa);
+      if (!['number', 'string'].includes(typeof input.gpa) || !Number.isFinite(gpa) || gpa < 0 || gpa > 10 || String(input.gpa).trim() === '')
+        return res.status(400).json({ success: false, message: 'GPA phải nằm trong khoảng 0–10.' });
+      profile.gpa = gpa;
+    }
+    const schools = await pool.query(`SELECT id,title,country,study_levels,deadline,description,requirements,majors,official_url,status
+      FROM scholarships WHERE status='published' AND (deadline IS NULL OR deadline::date >= (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
+      ORDER BY created_at DESC,id DESC LIMIT 200`);
+    const result = await generateScholarshipRecommendations(profile, schools.rows, limit, { userId: req.user.id });
+    res.json({ success: true, engine: result.engine, model: result.model, fallback_reason: result.fallback_reason,
+      profile_used: profile, total: result.data.length, data: result.data });
   } catch (error) {
     req.logError?.(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Lỗi hệ thống khi tạo gợi ý học bổng bằng AI.'
-    });
+    res.status(500).json({ success: false, message: 'Không thể tạo gợi ý học bổng.' });
   }
 };

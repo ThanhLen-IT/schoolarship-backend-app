@@ -1,127 +1,106 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
-
+const { saveMessage, getConversation, positiveId } = require('./chatService');
 let ioInstance = null;
 
+async function authenticate(token) {
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (!Number.isSafeInteger(Number(decoded.id)) || Number(decoded.id) <= 0) throw new Error();
+  } catch {
+    throw Object.assign(new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'), { status: 401, authentication: true });
+  }
+  const result = await pool.query(`SELECT id,is_active,
+    COALESCE((to_jsonb(users)->>'token_version')::int,0) AS token_version FROM users WHERE id=$1`, [decoded.id]);
+  const user = result.rows[0];
+  if (!user || !user.is_active || Number(decoded.v ?? 0) !== Number(user.token_version))
+    throw Object.assign(new Error('Tài khoản hoặc phiên đăng nhập không còn hiệu lực.'), { status: 401, authentication: true });
+  return { id: Number(user.id), exp: decoded.exp };
+}
+
+async function authorizedSockets(rooms) {
+  if (!ioInstance) return [];
+  const sockets = await ioInstance.in(rooms).fetchSockets();
+  const permitted = [];
+  for (const socket of sockets) {
+    try { await authenticate(socket.data.token); permitted.push(socket); }
+    catch { socket.disconnect(true); }
+  }
+  return permitted;
+}
+
+async function publishMessage(result) {
+  if (!ioInstance || !result.created) return;
+  // Deliver only to the two account rooms, never to an arbitrary conversation room.
+  const sockets = await authorizedSockets([`user_${result.senderId}`, `user_${result.recipientId}`]);
+  for (const socket of sockets) {
+    socket.emit('new_message', result.row);
+    if (Number(socket.data.userId) === Number(result.recipientId))
+      socket.emit('conversation_updated', { conversation_id: result.conversationId, last_message: result.row });
+  }
+}
+
 function initSocket(httpServer) {
-  ioInstance = new Server(httpServer, {
-    cors: {
-      origin: '*',
-      methods: ['GET', 'POST', 'PATCH']
-    }
-  });
-
-  // Xác thực JWT khi client Android kết nối Socket
-  ioInstance.use((socket, next) => {
+  ioInstance = new Server(httpServer, { cors: { origin: '*', methods: ['GET', 'POST'] }, maxHttpBufferSize: 65536 });
+  ioInstance.use(async (socket, next) => {
     try {
-      const rawToken =
-        socket.handshake.auth?.token ||
-        socket.handshake.headers?.authorization ||
-        socket.handshake.query?.token;
-
-      if (!rawToken) {
-        return next(new Error('Thiếu token xác thực Socket.IO'));
-      }
-
-      const token = String(rawToken).replace(/^Bearer\s+/i, '');
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.user = decoded;
-      return next();
-    } catch (err) {
-      return next(new Error('Token Socket.IO không hợp lệ'));
-    }
+      const raw = socket.handshake.auth?.token || socket.handshake.headers?.authorization;
+      if (typeof raw !== 'string') throw new Error();
+      socket.data.token = raw.replace(/^Bearer\s+/i, '');
+      const user = await authenticate(socket.data.token);
+      socket.data.userId = user.id;
+      socket.data.exp = user.exp;
+      next();
+    } catch { next(new Error('Không thể xác thực Socket.IO. Vui lòng đăng nhập lại.')); }
   });
-
-  ioInstance.on('connection', (socket) => {
-    const userId = Number(socket.user.id);
+  ioInstance.on('connection', socket => {
+    const userId = socket.data.userId;
     socket.join(`user_${userId}`);
-
-    // Tham gia phòng chat 1-1
-    socket.on('join_conversation', (conversationId) => {
-      const convId = Number(conversationId);
-      if (Number.isSafeInteger(convId) && convId > 0) {
-        socket.join(`conversation_${convId}`);
-      }
-    });
-
-    socket.on('leave_conversation', (conversationId) => {
-      const convId = Number(conversationId);
-      if (Number.isSafeInteger(convId) && convId > 0) {
-        socket.leave(`conversation_${convId}`);
-      }
-    });
-
-    // Gửi tin nhắn trực tiếp qua Socket (lưu DB + phát realtime)
-    socket.on('send_message', async (payload, ack) => {
-      try {
-        const conversationId = Number(payload?.conversation_id);
-        const text = String(payload?.message || '').trim();
-        const clientMessageId = payload?.client_message_id || null;
-
-        if (!conversationId || !text) {
-          if (typeof ack === 'function') ack({ success: false, message: 'Dữ liệu tin nhắn không hợp lệ.' });
-          return;
+    let expiryTimer;
+    if (Number.isFinite(socket.data.exp)) {
+      expiryTimer = setTimeout(() => socket.disconnect(true), Math.min(2147483647, Math.max(0, socket.data.exp * 1000 - Date.now())));
+      expiryTimer.unref();
+    }
+    socket.on('disconnect', () => clearTimeout(expiryTimer));
+    function guarded(handler) {
+      return async (...args) => {
+        const last = args[args.length - 1];
+        const ack = typeof last === 'function' ? last : null;
+        try {
+          await authenticate(socket.data.token);
+          const data = await handler(args[0]);
+          ack?.({ success: true, ...(data === undefined ? {} : { data }) });
+        } catch (error) {
+          const response = { success: false, status: error.status || 500,
+            message: error.status && error.status < 500 ? (error.publicMessage || error.message) : 'Không thể xử lý thao tác chat.' };
+          if (ack) ack(response); else socket.emit('operation_error', response);
+          if (error.authentication) socket.disconnect(true);
         }
-
-        const convRes = await pool.query(
-          'SELECT id, user1_id, user2_id FROM conversations WHERE id = $1 AND (user1_id = $2 OR user2_id = $2)',
-          [conversationId, userId]
-        );
-        if (!convRes.rows.length) {
-          if (typeof ack === 'function') ack({ success: false, message: 'Không có quyền truy cập hội thoại.' });
-          return;
-        }
-
-        const insertRes = await pool.query(
-          `INSERT INTO chat_messages (conversation_id, sender_id, message, client_message_id)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT (conversation_id, sender_id, client_message_id)
-           WHERE client_message_id IS NOT NULL
-           DO UPDATE SET message = EXCLUDED.message
-           RETURNING *`,
-          [conversationId, userId, text, clientMessageId]
-        );
-
-        const savedMsg = insertRes.rows[0];
-        await pool.query(
-          'UPDATE conversations SET last_message = $1, last_message_at = CURRENT_TIMESTAMP WHERE id = $2',
-          [text, conversationId]
-        );
-
-        const conv = convRes.rows[0];
-        const recipientId = Number(conv.user1_id) === userId ? Number(conv.user2_id) : Number(conv.user1_id);
-
-        ioInstance.to(`conversation_${conversationId}`).emit('new_message', savedMsg);
-        ioInstance.to(`user_${recipientId}`).emit('conversation_updated', {
-          conversation_id: conversationId,
-          last_message: savedMsg
-        });
-
-        if (typeof ack === 'function') ack({ success: true, data: savedMsg });
-      } catch (error) {
-        if (typeof ack === 'function') ack({ success: false, message: 'Không thể gửi tin nhắn realtime.' });
+      };
+    }
+    socket.on('join_conversation', guarded(async raw => {
+      const cid = positiveId(raw);
+      await getConversation(pool, cid, userId);
+      await socket.join(`conversation_${cid}`);
+    }));
+    socket.on('leave_conversation', guarded(async raw => { await socket.leave(`conversation_${positiveId(raw)}`); }));
+    socket.on('send_message', guarded(async payload => {
+      const result = await saveMessage(userId, payload?.conversation_id, payload);
+      await publishMessage(result).catch(() => {});
+      return result.row;
+    }));
+    socket.on('typing', guarded(async payload => {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof payload.is_typing !== 'boolean')
+        throw Object.assign(new Error('Dữ liệu typing không hợp lệ.'), { status: 400 });
+      const cid = positiveId(payload.conversation_id);
+      await getConversation(pool, cid, userId);
+      for (const peer of await authorizedSockets(`conversation_${cid}`)) {
+        if (peer.id !== socket.id) peer.emit('user_typing', { conversation_id: cid, user_id: userId, is_typing: payload.is_typing });
       }
-    });
-
-    // Trạng thái đang nhập (typing indicator)
-    socket.on('typing', ({ conversation_id, is_typing }) => {
-      const convId = Number(conversation_id);
-      if (convId > 0) {
-        socket.to(`conversation_${convId}`).emit('user_typing', {
-          conversation_id: convId,
-          user_id: userId,
-          is_typing: Boolean(is_typing)
-        });
-      }
-    });
+    }));
   });
-
   return ioInstance;
 }
-
-function getIO() {
-  return ioInstance;
-}
-
-module.exports = { initSocket, getIO };
+module.exports = { initSocket, getIO: () => ioInstance, publishMessage };

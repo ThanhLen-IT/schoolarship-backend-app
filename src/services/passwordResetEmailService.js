@@ -2,14 +2,15 @@ const axios = require("axios");
 const nodemailer = require("nodemailer");
 const { passwordResetEmailTemplate } = require("../utils/passwordResetEmailTemplate");
 
-function emailConfiguration() {
+function emailConfiguration(audience) {
   // Preserve existing Resend installations unless SMTP is explicitly selected.
   const provider = (process.env.PASSWORD_RESET_PROVIDER || "resend").trim().toLowerCase();
   const from = process.env.PASSWORD_RESET_FROM?.trim();
   let resetUrl;
   try {
-    resetUrl = new URL(process.env.PASSWORD_RESET_URL);
+    resetUrl = new URL(audience === 'admin' ? process.env.ADMIN_PASSWORD_RESET_URL : process.env.PASSWORD_RESET_URL);
     if (!["http:", "https:", "scholarship:"].includes(resetUrl.protocol)) return null;
+    if (audience === "admin" && !["http:", "https:"].includes(resetUrl.protocol)) return null;
   } catch (_) {
     return null;
   }
@@ -30,8 +31,8 @@ function emailConfiguration() {
   return { provider, from, resetUrl, host, port, user, pass };
 }
 
-function isPasswordResetEmailConfigured() {
-  return emailConfiguration() !== null;
+function isPasswordResetEmailConfigured(audience) {
+  return emailConfiguration(audience) !== null;
 }
 
 function smtpTransport(config) {
@@ -64,18 +65,23 @@ async function verifyPasswordResetSmtp() {
   return smtpTransport(config).verify();
 }
 
-async function sendPasswordResetEmail(email, token) {
-  const config = emailConfiguration();
+async function sendPasswordResetEmail(email, token, { audience } = {}) {
+  const config = emailConfiguration(audience);
   if (!config) {
     throw new Error("Password reset email service is not configured");
   }
 
   const { resetUrl } = config;
-  resetUrl.searchParams.set("token", token);
+  if (audience === 'admin' && resetUrl.hash) {
+    const [route, query = ''] = resetUrl.hash.slice(1).split('?');
+    const params = new URLSearchParams(query);
+    params.set('token', token);
+    resetUrl.hash = route + '?' + params.toString();
+  } else resetUrl.searchParams.set("token", token);
   const message = {
     from: config.from,
     to: [email],
-    ...passwordResetEmailTemplate(resetUrl.toString()),
+    ...passwordResetEmailTemplate(resetUrl.toString(), { audience }),
   };
 
   if (config.provider === "smtp") {

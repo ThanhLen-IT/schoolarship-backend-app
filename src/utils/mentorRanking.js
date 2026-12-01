@@ -110,29 +110,22 @@ function rankMentors(rows) {
     const xpPoints = row.ranking_score !== null ? Math.round(row.ranking_score * 10) : 0;
     return {
       rank,
-      hidden_rank: index + 1,
-      is_top_100: (index + 1) <= 100,
+      hidden_rank: rank === null ? null : index + 1,
+      is_top_8: rank !== null && index < 8,
       xp_points: xpPoints,
       ...publicRow
     };
   });
 
-  // Tính Delta_XP: số điểm XP cần đạt thêm để lọt vào Top 100 (hoặc vượt hạng liền trên)
-  const top100ThresholdXp = rankedList.length >= 100
-    ? rankedList[99].xp_points
-    : (rankedList[0]?.xp_points || 0);
-
-  return rankedList.map((item, idx) => {
-    let deltaXp = 0;
-    if (!item.is_top_100) {
-      deltaXp = Math.max(1, top100ThresholdXp - item.xp_points + 1);
-    } else if (idx > 0) {
-      deltaXp = Math.max(0, rankedList[idx - 1].xp_points - item.xp_points + 1);
+  return rankedList.map((item, index) => {
+    const target = index >= 8 ? rankedList[7] : rankedList[index - 1];
+    let deltaXp = index === 0 && item.rank !== null ? 0 : null;
+    // XP cannot override insufficient samples or a different confidence tier.
+    if (item.rank !== null && target && target.ranking_status === item.ranking_status) {
+      const needed = Math.max(0, target.xp_points - item.xp_points + 1);
+      if (item.xp_points + needed <= 1000) deltaXp = needed;
     }
-    return {
-      ...item,
-      delta_xp: deltaXp
-    };
+    return { ...item, delta_xp: deltaXp };
   });
 }
 

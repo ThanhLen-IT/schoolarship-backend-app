@@ -12,6 +12,19 @@ const {
 // và tài khoản phải có role = 'admin'.
 router.use(verifyToken, authorizeRoles("admin"));
 
+const ai = require('../controllers/scholarshipAiController');
+router.post('/duplicates/check', scholarshipController.checkDuplicates);
+router.get('/ai/status', ai.status);
+router.get('/ai/batches', ai.batches);
+router.get('/ai/reviews', ai.list);
+router.post('/ai/reviews', ai.enqueue);
+router.post('/ai/reviews/batch', ai.enqueueFiltered);
+router.get('/:id/ai-review', ai.latest);
+router.post('/:id/ai-review', ai.enqueue);
+router.post('/:id/ai-review/apply', ai.apply);
+
+router.get('/sources', scholarshipController.getAdminScholarshipSources);
+
 // Lấy danh sách học bổng cho Web Admin
 router.get("/", scholarshipController.getAdminScholarships);
 

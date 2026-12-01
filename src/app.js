@@ -8,6 +8,7 @@ const pool = require('./config/db');
 const { initSocket } = require('./services/socketService');
 
 const app = express();
+app.set('trust proxy', 'loopback');
 
 // Middlewares
 // Register before CORS/body parsers so preflight and malformed JSON are logged.
@@ -16,10 +17,14 @@ const { errorHandler } = require('./middlewares/errorHandler');
 const { verifyToken, authorizeRoles } = require('./middlewares/authMiddleware');
 const { createRequestMetrics } = require('./services/requestMetrics');
 const requestMetrics = createRequestMetrics();
+const monitoring = require('./services/adminMonitoring').createAdminMonitoring({ db: pool, metrics: requestMetrics });
+monitoring.start();
 app.use(createRequestLogger({ observe: requestMetrics.record }));
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// Successful application writes invalidate cached ranking metrics immediately.
+app.use(require('./controllers/mentorRankingController').invalidateAfterWrite);
 
 app.get('/media/avatars/:file', require('./controllers/mobileFilesController').serveAvatar);
 
@@ -48,19 +53,17 @@ app.use("/api/mentoring", mentoringRoutes);
 app.use("/api/admin/mentoring", adminMentoringRoutes);
 app.use("/api/ai", aiRoutes);
 
-app.get('/api/admin/monitoring', verifyToken, authorizeRoles('admin'), async (req, res) => {
-    let database = 'ready';
+app.get('/api/admin/statistics', verifyToken, authorizeRoles('admin'),
+    require('./controllers/adminStatisticsController').getStatistics);
+app.get('/api/admin/monitoring', verifyToken, authorizeRoles('admin'), async (req,res) => {
     try {
-        await pool.query({ text: 'SELECT 1', query_timeout: 2000 });
-    } catch (error) {
+        const data=await monitoring.snapshot(req.query.hours === undefined ? 24 : Number(req.query.hours));
+        res.set('Cache-Control','no-store');
+        res.json({success:true,data:{...data,services:{backend:'up',database:'ready'}}});
+    } catch(error) {
         req.logError?.(error);
-        database = 'unavailable';
+        res.status(error.status||503).json({success:false,message:error.status===400?error.message:'Không thể tải giám sát. Kiểm tra DB và migration.'});
     }
-    res.set('Cache-Control', 'no-store');
-    res.json({ success: true, data: {
-        ...requestMetrics.snapshot(),
-        services: { backend: 'up', database },
-    } });
 });
 
 app.get('/api/admin/review-audit', verifyToken, authorizeRoles('admin'),
@@ -113,6 +116,8 @@ const server = http.createServer(app);
 initSocket(server);
 
 const PORT = process.env.PORT || 5000;
+require('./controllers/scholarshipAiController').startWorker();
+require('./controllers/mentorRankingController').startRankingCronJob();
 server.listen(PORT, () => {
   console.log(`🚀 Server & Socket.IO đang chạy tại: http://localhost:${PORT}`);
 });
