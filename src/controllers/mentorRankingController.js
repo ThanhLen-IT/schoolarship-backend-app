@@ -54,3 +54,35 @@ exports.getRanking = async (req, res) => {
     });
   }
 };
+const RANKING_CACHE_TTL_MS = 30 * 60 * 1000; // 30 phút
+const rankingCache = new Map();
+
+function getCachedRanking(scholarshipId) {
+  const entry = rankingCache.get(scholarshipId);
+  if (!entry) return null;
+  if (Date.now() - entry.updatedAt > RANKING_CACHE_TTL_MS) {
+    rankingCache.delete(scholarshipId);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedRanking(scholarshipId, data) {
+  rankingCache.set(scholarshipId, { data, updatedAt: Date.now() });
+}
+
+// Background Worker chạy định kỳ 30 phút/lần để làm mới cache bảng xếp hạng
+function startRankingCronJob() {
+  setInterval(async () => {
+    try {
+      for (const scholarshipId of rankingCache.keys()) {
+        const records = await pool.query(rankingQuery, [scholarshipId]);
+        const ranking = rankMentors(records.rows);
+        setCachedRanking(scholarshipId, ranking);
+      }
+      console.log(`[CronJob 30m] Đã cập nhật lại ${rankingCache.size} bảng xếp hạng Mentor.`);
+    } catch (err) {
+      console.error('[CronJob 30m] Lỗi cập nhật bảng xếp hạng:', err.message);
+    }
+  }, RANKING_CACHE_TTL_MS).unref();
+}

@@ -97,7 +97,7 @@ function rankMentors(rows) {
 
   let latestScore = null;
   let lastRank = null;
-  return scored.map((row, index) => {
+  const rankedList = scored.map((row, index) => {
     const rank = row.ranking_score === null ? null :
       (latestScore === row.ranking_score &&
        scored[index - 1]?.ranking_status === row.ranking_status
@@ -107,7 +107,32 @@ function rankMentors(rows) {
       lastRank = rank;
     }
     const { _sample_size, ...publicRow } = row;
-    return { rank, ...publicRow };
+    const xpPoints = row.ranking_score !== null ? Math.round(row.ranking_score * 10) : 0;
+    return {
+      rank,
+      hidden_rank: index + 1,
+      is_top_100: (index + 1) <= 100,
+      xp_points: xpPoints,
+      ...publicRow
+    };
+  });
+
+  // Tính Delta_XP: số điểm XP cần đạt thêm để lọt vào Top 100 (hoặc vượt hạng liền trên)
+  const top100ThresholdXp = rankedList.length >= 100
+    ? rankedList[99].xp_points
+    : (rankedList[0]?.xp_points || 0);
+
+  return rankedList.map((item, idx) => {
+    let deltaXp = 0;
+    if (!item.is_top_100) {
+      deltaXp = Math.max(1, top100ThresholdXp - item.xp_points + 1);
+    } else if (idx > 0) {
+      deltaXp = Math.max(0, rankedList[idx - 1].xp_points - item.xp_points + 1);
+    }
+    return {
+      ...item,
+      delta_xp: deltaXp
+    };
   });
 }
 

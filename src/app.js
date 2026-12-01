@@ -1,9 +1,11 @@
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 require('dotenv').config();
 
 // Khởi chạy kết nối Database
 const pool = require('./config/db');
+const { initSocket } = require('./services/socketService');
 
 const app = express();
 
@@ -32,6 +34,7 @@ const adminMentorRoutes = require("./routes/adminMentorRoutes");
 const postRoutes = require("./routes/postRoutes");
 const mentoringRoutes = require("./routes/mentoringRoutes");
 const adminMentoringRoutes = require("./routes/adminMentoringRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -43,6 +46,7 @@ app.use("/api/admin/mentors", adminMentorRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/mentoring", mentoringRoutes);
 app.use("/api/admin/mentoring", adminMentoringRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.get('/api/admin/monitoring', verifyToken, authorizeRoles('admin'), async (req, res) => {
     let database = 'ready';
@@ -105,7 +109,10 @@ app.get('/', (req, res) => {
 // Middleware xử lý lỗi tập trung
 app.use(errorHandler);
 
+const server = http.createServer(app);
+initSocket(server);
+
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server đang chạy tại: http://localhost:${PORT}`);
+server.listen(PORT, () => {
+  console.log(`🚀 Server & Socket.IO đang chạy tại: http://localhost:${PORT}`);
 });
