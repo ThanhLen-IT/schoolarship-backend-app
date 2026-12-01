@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { WEIGHTS, MIN_SAMPLE_SIZE, rankMentors } = require('../utils/mentorRanking');
+const RANKING_LIMIT = 8;
 
 function positiveId(value) {
   const id = Number(value);
@@ -11,14 +12,15 @@ const rankingQuery = "WITH approved_mentors AS (\n  SELECT u.id AS mentor_id, u.
 exports.getRanking = async (req, res) => {
   const scholarshipId = positiveId(req.query?.scholarship_id);
   const page = req.query?.page === undefined ? 1 : Number(req.query.page);
-  const limit = req.query?.limit === undefined ? 20 : Number(req.query.limit);
+  const requestedLimit = req.query?.limit === undefined ? RANKING_LIMIT : Number(req.query.limit);
   if (!scholarshipId || !Number.isSafeInteger(page) || page < 1 || page > 100000 ||
-      !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      !Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
     return res.status(400).json({
       success: false,
       message: 'Cần scholarship_id nguyên dương, page >= 1 và limit từ 1 đến 100.'
     });
   }
+  const limit = Math.min(requestedLimit, RANKING_LIMIT);
 
   try {
     const scholarship = await pool.query(
@@ -33,13 +35,16 @@ exports.getRanking = async (req, res) => {
     }
 
     const records = await pool.query(rankingQuery, [scholarshipId]);
-    const ranking = rankMentors(records.rows);
+    // Cap the entire scholarship leaderboard before pagination, including ties.
+    const ranking = rankMentors(records.rows)
+      .filter(mentor => mentor.rank !== null).slice(0, RANKING_LIMIT);
     const offset = (page - 1) * limit;
     return res.json({
       success: true,
       scholarship: scholarship.rows[0],
       weights: WEIGHTS,
       minimum_sample_size: MIN_SAMPLE_SIZE,
+      ranking_limit: RANKING_LIMIT,
       page,
       limit,
       total: ranking.length,

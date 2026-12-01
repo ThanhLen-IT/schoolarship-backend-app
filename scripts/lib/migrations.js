@@ -11,6 +11,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261130_scholarship_official_url.sql',
   '20261130_scholarship_deduplication.sql',
   '20261130_admin_completion.sql',
+  '20261201_post_mentions.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {
