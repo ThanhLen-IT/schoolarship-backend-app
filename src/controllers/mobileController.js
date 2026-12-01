@@ -1,3 +1,4 @@
+const { saveMessage } = require('../services/chatService');
 const pool = require("../config/db");
 const bcrypt = require("bcryptjs");
 const { randomUUID } = require("node:crypto");
@@ -111,53 +112,10 @@ exports.messages = async (req, res) => {
   res.json({ success: true, has_more: more, data: rows });
 };
 exports.sendMessage = async (req, res) => {
-  const cid = id(req.params.id),
-    message = text(req.body?.message, 4000),
-    key = req.body?.client_message_id;
-  if (
-    typeof key !== "string" ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
-      key,
-    )
-  )
-    reject(400, "Mã tin nhắn không hợp lệ.");
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const c = await conversation(client, cid, req.user.id, true);
-    const inserted = await client.query(
-      `INSERT INTO chat_messages(conversation_id,sender_id,message,client_message_id) VALUES($1,$2,$3,$4)
-   ON CONFLICT(conversation_id,sender_id,client_message_id) DO NOTHING RETURNING id,sender_id,message,is_read,created_at,client_message_id`,
-      [cid, req.user.id, message, key],
-    );
-    let row = inserted.rows[0];
-    if (row) {
-      await client.query(
-        "UPDATE conversations SET last_message=$2,last_message_at=NOW() WHERE id=$1",
-        [cid, message],
-      );
-      const peer = c.user1_id === req.user.id ? c.user2_id : c.user1_id;
-      await client.query(
-        `INSERT INTO notifications(user_id,title,content,type,reference_id) VALUES($1,'Tin nhắn mới','Bạn có tin nhắn mới trong cuộc trò chuyện.','chat',$2)`,
-        [peer, cid],
-      );
-    } else
-      row = (
-        await client.query(
-          "SELECT id,sender_id,message,is_read,created_at,client_message_id FROM chat_messages WHERE conversation_id=$1 AND sender_id=$2 AND client_message_id=$3",
-          [cid, req.user.id, key],
-        )
-      ).rows[0];
-    await client.query("COMMIT");
-    res
-      .status(inserted.rows.length ? 201 : 200)
-      .json({ success: true, data: row });
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+  const result = await saveMessage(req.user.id, req.params.id, req.body);
+  // Delivery failure must never undo a committed message or encourage duplicate writes.
+  await require('../services/socketService').publishMessage(result).catch(() => {});
+  res.status(result.created ? 201 : 200).json({ success: true, data: result.row });
 };
 exports.readConversation = async (req, res) => {
   const cid = id(req.params.id),

@@ -34,10 +34,20 @@ exports.getRanking = async (req, res) => {
       });
     }
 
-    const records = await pool.query(rankingQuery, [scholarshipId]);
-    // Cap the entire scholarship leaderboard before pagination, including ties.
-    const ranking = rankMentors(records.rows)
-      .filter(mentor => mentor.rank !== null).slice(0, RANKING_LIMIT);
+    // Refresh the roster on every request so revoked approvals, inactive users
+    // and changed handles never survive the metrics cache.
+    const roster = await pool.query(`SELECT u.id,u.full_name,u.username,u.avatar_url,u.university
+      FROM users u WHERE u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE
+      AND EXISTS(SELECT 1 FROM mentor_verifications mv WHERE mv.user_id=u.id
+        AND mv.scholarship_id=$1 AND mv.status='approved') ORDER BY u.id`, [scholarshipId]);
+    let all = getCachedRanking(scholarshipId);
+    const signature = JSON.stringify(roster.rows);
+    if (!all || rankingCache.get(scholarshipId).signature !== signature) {
+      const records = await pool.query(rankingQuery, [scholarshipId]);
+      all = rankMentors(records.rows);
+      setCachedRanking(scholarshipId, all, signature);
+    }
+    const ranking = all.filter(mentor => mentor.rank !== null).slice(0, RANKING_LIMIT);
     const offset = (page - 1) * limit;
     return res.json({
       success: true,
@@ -59,3 +69,42 @@ exports.getRanking = async (req, res) => {
     });
   }
 };
+const RANKING_CACHE_TTL_MS = 30 * 60 * 1000;
+const rankingCache = new Map();
+let refreshTimer;
+function getCachedRanking(id) {
+  const entry = rankingCache.get(id);
+  if (!entry || Date.now() - entry.updatedAt >= RANKING_CACHE_TTL_MS) return null;
+  entry.accessedAt = Date.now();
+  return entry.data;
+}
+function setCachedRanking(id, data, signature) {
+  if (!rankingCache.has(id) && rankingCache.size >= 100) rankingCache.delete(rankingCache.keys().next().value);
+  rankingCache.set(id, { data, signature, updatedAt: Date.now(), accessedAt: Date.now() });
+}
+exports.invalidateCache = () => rankingCache.clear();
+exports.invalidateAfterWrite = (req, res, next) => {
+  res.on('finish', () => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && res.statusCode >= 200 && res.statusCode < 300)
+      rankingCache.clear();
+  });
+  next();
+};
+exports.startRankingCronJob = () => {
+  if (refreshTimer) return refreshTimer;
+  refreshTimer = setInterval(async () => {
+    for (const [id, entry] of rankingCache) {
+      if (Date.now() - entry.accessedAt > RANKING_CACHE_TTL_MS) { rankingCache.delete(id); continue; }
+      try {
+        const rows = await pool.query(rankingQuery, [id]);
+        if (rankingCache.get(id) === entry) {
+          entry.data = rankMentors(rows.rows);
+          entry.updatedAt = Date.now();
+        }
+      } catch { rankingCache.delete(id); }
+    }
+  }, RANKING_CACHE_TTL_MS);
+  refreshTimer.unref();
+  return refreshTimer;
+};
+exports.stopRankingCronJob = () => { clearInterval(refreshTimer); refreshTimer = null; };

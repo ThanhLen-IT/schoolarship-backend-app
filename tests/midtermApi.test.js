@@ -132,10 +132,10 @@ test('ranking SQL aggregates within scholarship and only approved mentors', asyn
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.data[0].ranking_score, 96);
   assert.equal(res.body.data[0].rank, 1);
-  assert.match(calls[1].query, /ma\.scholarship_id = \$1/);
-  assert.match(calls[1].query, /mv\.scholarship_id = \$1/);
-  assert.match(calls[1].query, /mr\.application_id = la\.id/);
-  assert.match(calls[1].query, /rr\.application_id = la\.id/);
+  assert.match(calls.find(call => call.query.includes('WITH approved_mentors')).query, /ma\.scholarship_id = \$1/);
+  assert.match(calls.find(call => call.query.includes('WITH approved_mentors')).query, /mv\.scholarship_id = \$1/);
+  assert.match(calls.find(call => call.query.includes('WITH approved_mentors')).query, /mr\.application_id = la\.id/);
+  assert.match(calls.find(call => call.query.includes('WITH approved_mentors')).query, /rr\.application_id = la\.id/);
 });
 
 test('non-mentor cannot accept a mentoring application', async () => {

@@ -97,7 +97,7 @@ function rankMentors(rows) {
 
   let latestScore = null;
   let lastRank = null;
-  return scored.map((row, index) => {
+  const rankedList = scored.map((row, index) => {
     const rank = row.ranking_score === null ? null :
       (latestScore === row.ranking_score &&
        scored[index - 1]?.ranking_status === row.ranking_status
@@ -107,7 +107,25 @@ function rankMentors(rows) {
       lastRank = rank;
     }
     const { _sample_size, ...publicRow } = row;
-    return { rank, ...publicRow };
+    const xpPoints = row.ranking_score !== null ? Math.round(row.ranking_score * 10) : 0;
+    return {
+      rank,
+      hidden_rank: rank === null ? null : index + 1,
+      is_top_8: rank !== null && index < 8,
+      xp_points: xpPoints,
+      ...publicRow
+    };
+  });
+
+  return rankedList.map((item, index) => {
+    const target = index >= 8 ? rankedList[7] : rankedList[index - 1];
+    let deltaXp = index === 0 && item.rank !== null ? 0 : null;
+    // XP cannot override insufficient samples or a different confidence tier.
+    if (item.rank !== null && target && target.ranking_status === item.ranking_status) {
+      const needed = Math.max(0, target.xp_points - item.xp_points + 1);
+      if (item.xp_points + needed <= 1000) deltaXp = needed;
+    }
+    return { ...item, delta_xp: deltaXp };
   });
 }
 

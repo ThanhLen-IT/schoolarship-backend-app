@@ -1,9 +1,11 @@
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 require('dotenv').config();
 
 // Khởi chạy kết nối Database
 const pool = require('./config/db');
+const { initSocket } = require('./services/socketService');
 
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -21,6 +23,8 @@ app.use(createRequestLogger({ observe: requestMetrics.record }));
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// Successful application writes invalidate cached ranking metrics immediately.
+app.use(require('./controllers/mentorRankingController').invalidateAfterWrite);
 
 app.get('/media/avatars/:file', require('./controllers/mobileFilesController').serveAvatar);
 
@@ -35,6 +39,7 @@ const adminMentorRoutes = require("./routes/adminMentorRoutes");
 const postRoutes = require("./routes/postRoutes");
 const mentoringRoutes = require("./routes/mentoringRoutes");
 const adminMentoringRoutes = require("./routes/adminMentoringRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -46,6 +51,7 @@ app.use("/api/admin/mentors", adminMentorRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/mentoring", mentoringRoutes);
 app.use("/api/admin/mentoring", adminMentoringRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.get('/api/admin/statistics', verifyToken, authorizeRoles('admin'),
     require('./controllers/adminStatisticsController').getStatistics);
@@ -106,8 +112,12 @@ app.get('/', (req, res) => {
 // Middleware xử lý lỗi tập trung
 app.use(errorHandler);
 
+const server = http.createServer(app);
+initSocket(server);
+
 const PORT = process.env.PORT || 5000;
 require('./controllers/scholarshipAiController').startWorker();
-app.listen(PORT, () => {
-  console.log(`🚀 Server đang chạy tại: http://localhost:${PORT}`);
+require('./controllers/mentorRankingController').startRankingCronJob();
+server.listen(PORT, () => {
+  console.log(`🚀 Server & Socket.IO đang chạy tại: http://localhost:${PORT}`);
 });
