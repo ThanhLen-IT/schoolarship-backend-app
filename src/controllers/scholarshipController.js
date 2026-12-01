@@ -1,4 +1,7 @@
 const pool = require("../config/db");
+const { normalizeOfficialUrl } = require("../utils/officialUrl");
+const { normalizeScholarshipCycle } = require('../utils/scholarshipCycle');
+const { findDuplicates, respondDuplicate } = require('../services/scholarshipDuplicateService');
 const { toPublicScholarship } = require("../utils/publicScholarship");
 const { normalizeStudyLevels: normalizeCanonicalStudyLevels, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { approvePendingScholarship, rejectPendingScholarship } = require("../services/scholarshipApprovalService");
@@ -7,16 +10,7 @@ const { approvePendingScholarship, rejectPendingScholarship } = require("../serv
 // CẤU HÌNH
 // ======================================================
 
-const ALLOWED_STATUSES = ["pending", "published", "rejected", "archived"];
-
-const ALLOWED_STUDY_LEVELS = [
-  "bachelor",
-  "master",
-  "doctoral",
-  "all",
-  "other",
-  "unknown",
-];
+const { buildFilters, getSortQuery, normalizeText, isValidDate } = require('../utils/scholarshipQuery');
 
 // Giới hạn phân trang
 function getPagination(query) {
@@ -33,37 +27,6 @@ function getPagination(query) {
     limit,
     offset: (page - 1) * limit,
   };
-}
-
-// Chuẩn hóa chuỗi
-function normalizeText(value) {
-  if (value === undefined || value === null) {
-    return null;
-  }
-
-  const result = String(value).trim();
-  return result === "" ? null : result;
-}
-
-// Kiểm tra ngày theo định dạng YYYY-MM-DD
-function isValidDate(value) {
-  if (value === null || value === undefined || value === "") {
-    return true;
-  }
-
-  if (typeof value !== "string") {
-    return false;
-  }
-
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-  );
 }
 
 // Chuẩn hóa mảng study_levels
@@ -106,132 +69,6 @@ async function statusChangeConflict(id, res, action) {
 // ======================================================
 // TẠO ĐIỀU KIỆN LỌC DÙNG CHUNG
 // ======================================================
-
-function buildFilters(queryParams, publicOnly = false) {
-  const conditions = [];
-  const params = [];
-
-  function addCondition(sql, value) {
-    params.push(value);
-    conditions.push(sql.replace("?", `$${params.length}`));
-  }
-
-  // Mobile App chỉ được xem học bổng đã công khai
-  if (publicOnly) {
-    conditions.push(`status = 'published'`);
-  } else if (queryParams.status) {
-    const status = String(queryParams.status).trim();
-
-    if (!ALLOWED_STATUSES.includes(status)) {
-      throw new Error("Trạng thái học bổng không hợp lệ.");
-    }
-
-    addCondition("status = ?", status);
-  }
-
-  // Tìm kiếm theo tên học bổng hoặc tổ chức
-  const search = normalizeText(queryParams.search);
-
-  if (search) {
-    params.push(`%${search}%`);
-
-    conditions.push(
-      `(title ILIKE $${params.length}
-              OR organization ILIKE $${params.length})`,
-    );
-  }
-
-  // Lọc theo châu lục
-  const continent = normalizeText(queryParams.continent);
-
-  if (continent) {
-    addCondition("continent = ?", continent);
-  }
-
-  // Lọc theo quốc gia
-  const country = normalizeText(queryParams.country);
-
-  if (country) {
-    addCondition("country = ?", country);
-  }
-
-  // Lọc theo loại học bổng
-  const type = normalizeText(queryParams.type);
-
-  if (type) {
-    addCondition("type = ?", type);
-  }
-
-  // Lọc theo bậc học
-  const studyLevel = normalizeText(queryParams.study_level);
-
-  if (studyLevel) {
-    if (!ALLOWED_STUDY_LEVELS.includes(studyLevel.toLowerCase())) {
-      throw new Error("Bậc học không hợp lệ.");
-    }
-
-    addCondition(
-      `(? = ANY(COALESCE(study_levels, ARRAY[]::TEXT[])) OR 'all' = ANY(COALESCE(study_levels, ARRAY[]::TEXT[])))`,
-      studyLevel.toLowerCase(),
-    );
-  }
-
-  // Deadline interval for the mobile app. Date-only values avoid timezone ambiguity.
-  const deadlineFrom = queryParams.deadline_from;
-  const deadlineTo = queryParams.deadline_to;
-
-  if (deadlineFrom !== undefined && deadlineFrom !== null && deadlineFrom !== "" &&
-      !isValidDate(deadlineFrom)) {
-    throw new Error("deadline_from không hợp lệ. Dùng YYYY-MM-DD.");
-  }
-  if (deadlineTo !== undefined && deadlineTo !== null && deadlineTo !== "" &&
-      !isValidDate(deadlineTo)) {
-    throw new Error("deadline_to không hợp lệ. Dùng YYYY-MM-DD.");
-  }
-  if (deadlineFrom && deadlineTo && deadlineFrom > deadlineTo) {
-    throw new Error("Khoảng deadline không hợp lệ: deadline_from phải trước hoặc bằng deadline_to.");
-  }
-  if (deadlineFrom) addCondition("deadline >= ?", deadlineFrom);
-  if (deadlineTo) addCondition("deadline <= ?", deadlineTo);
-
-  // Lọc theo ngành học
-  const major = normalizeText(queryParams.major);
-
-  if (major) {
-    addCondition(`? = ANY(COALESCE(majors, ARRAY[]::TEXT[]))`, major);
-  }
-
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  return {
-    whereClause,
-    params,
-  };
-}
-
-// Chỉ cho phép các kiểu sắp xếp được định nghĩa sẵn
-function getSortQuery(sort) {
-  switch (sort) {
-    case "deadline_asc":
-      return "deadline ASC NULLS LAST, created_at DESC";
-
-    case "deadline_desc":
-      return "deadline DESC NULLS LAST, created_at DESC";
-
-    case "created_at_asc":
-      return "created_at ASC";
-
-    case "title_asc":
-      return "title ASC";
-
-    case "title_desc":
-      return "title DESC";
-
-    default:
-      return "created_at DESC";
-  }
-}
 
 // ======================================================
 // 1. MOBILE APP - LẤY DANH SÁCH HỌC BỔNG ĐÃ CÔNG KHAI
@@ -348,6 +185,18 @@ exports.getScholarshipById = async (req, res) => {
 // GET /api/admin/scholarships
 // ======================================================
 
+exports.getAdminScholarshipSources = async (req, res) => {
+  try {
+    const result = await pool.query(`SELECT BTRIM(source_name) AS source_name, COUNT(*)::int AS count
+      FROM scholarships WHERE NULLIF(BTRIM(source_name), '') IS NOT NULL
+      GROUP BY BTRIM(source_name) ORDER BY BTRIM(source_name)`);
+    res.json({ success: true, data: result.rows });
+  } catch (error) {
+    req.logError?.(error);
+    res.status(500).json({ success: false, message: 'Không thể lấy danh sách nguồn học bổng.' });
+  }
+};
+
 exports.getAdminScholarships = async (req, res) => {
   try {
     const { page, limit, offset } = getPagination(req.query);
@@ -462,6 +311,9 @@ exports.getAdminScholarshipById = async (req, res) => {
 // ======================================================
 
 exports.createScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const {
     title,
     organization,
@@ -472,7 +324,8 @@ exports.createScholarship = async (req, res) => {
     description,
     requirements,
     benefits,
-    application_link,
+    official_url,
+    scholarship_cycle,
     image_url,
     study_levels,
     majors,
@@ -529,20 +382,21 @@ exports.createScholarship = async (req, res) => {
                 description,
                 requirements,
                 benefits,
-                application_link,
+                official_url,
                 image_url,
                 study_levels,
                 majors,
                 source_url,
                 source_name,
                 content_html,
+                scholarship_cycle,
                 status,
                 created_at,
                 updated_at
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9,
-                $10, $11, $12, $13, $14, $15, $16,
+                $10, $11, $12, $13, $14, $15, $16, $17,
                 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             )
             RETURNING *`,
@@ -556,13 +410,14 @@ exports.createScholarship = async (req, res) => {
         normalizeText(description),
         normalizeText(requirements),
         normalizeText(benefits),
-        normalizeText(application_link),
+        normalizeOfficialUrl(official_url),
         normalizeText(image_url),
         normalizedStudyLevels,
         normalizedMajors,
         normalizeText(source_url),
         normalizeText(source_name),
         sanitizeScholarshipHtml(content_html, source_url),
+        normalizeScholarshipCycle(scholarship_cycle),
       ],
     );
 
@@ -573,6 +428,7 @@ exports.createScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
       return res.status(409).json({
@@ -582,6 +438,7 @@ exports.createScholarship = async (req, res) => {
     }
 
     if (
+      ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||
@@ -607,6 +464,9 @@ exports.createScholarship = async (req, res) => {
 // ======================================================
 
 exports.updateScholarship = async (req, res) => {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'application_link')) {
+    return res.status(400).json({ success: false, message: 'Dùng official_url cho trang chính thức học bổng; application_link đã được thay thế.' });
+  }
   const { id } = req.params;
 
   if (!isValidId(id)) {
@@ -631,7 +491,8 @@ exports.updateScholarship = async (req, res) => {
     description: "description",
     requirements: "requirements",
     benefits: "benefits",
-    application_link: "application_link",
+    official_url: "official_url",
+    scholarship_cycle: 'scholarship_cycle',
     image_url: "image_url",
     study_levels: "study_levels",
     majors: "majors",
@@ -698,6 +559,10 @@ exports.updateScholarship = async (req, res) => {
         }
 
         value = value || null;
+      } else if (key === "official_url") {
+        value = normalizeOfficialUrl(value);
+      } else if (key === 'scholarship_cycle') {
+        value = normalizeScholarshipCycle(value);
       } else if (key === "study_levels") {
         value = normalizeStudyLevels(value);
       } else if (key === "majors") {
@@ -747,6 +612,7 @@ exports.updateScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
       return res.status(409).json({
@@ -756,6 +622,7 @@ exports.updateScholarship = async (req, res) => {
     }
 
     if (
+      ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
       err.message.includes("Bậc học") ||
@@ -797,6 +664,7 @@ exports.approveScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
     return res.status(500).json({
       success: false, message: "Không thể duyệt học bổng."
     });
@@ -944,5 +812,21 @@ exports.deleteScholarship = async (req, res) => {
       success: false,
       message: "Không thể xóa học bổng.",
     });
+  }
+};
+
+// Admin-only check for the unsaved official URL and confirmed edition.
+exports.checkDuplicates = async (req, res) => {
+  const body = req.body || {};
+  const id = body.exclude_id == null ? null : Number(body.exclude_id);
+  if (id !== null && (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)) {
+    return res.status(400).json({ success: false, message: 'ID loại trừ không hợp lệ.' });
+  }
+  try {
+    const data = await findDuplicates(pool, { officialUrl: body.official_url, cycle: body.scholarship_cycle, id });
+    res.json({ success: true, data });
+  } catch (error) {
+    const invalid = ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(error.code);
+    res.status(invalid ? 400 : 500).json({ success: false, message: invalid ? error.message : 'Không thể kiểm tra trùng học bổng.' });
   }
 };

@@ -239,7 +239,7 @@ CREATE TABLE public.scholarships (
     description text,
     requirements text,
     benefits text,
-    application_link text,
+    official_url text,
     image_url text,
     status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
     source_url text,

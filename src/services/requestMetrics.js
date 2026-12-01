@@ -79,7 +79,7 @@ function createRequestMetrics(now = Date.now) {
     };
   }
 
-  return { record, snapshot };
+  return { record, snapshot, exportBuckets: () => buckets.filter(Boolean).map(bucket => ({ ...bucket, latency: [...bucket.latency] })) };
 }
 
-module.exports = { createRequestMetrics };
+module.exports = { createRequestMetrics, p95, LATENCY_BOUNDS_MS };

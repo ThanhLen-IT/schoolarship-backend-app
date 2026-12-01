@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { extractMentions, saveMentions, mentionFields } = require('../services/postMentionService');
 
 function positiveId(value) {
   const id = Number(value);
@@ -37,7 +38,7 @@ const postFields =
   'p.like_count, p.comment_count, p.created_at, p.updated_at, ' +
   'u.username AS author_username, u.full_name AS author_name, ' +
   'u.avatar_url AS author_avatar, u.role AS author_role, ' +
-  's.title AS scholarship_title';
+  's.title AS scholarship_title, ' + mentionFields;
 
 exports.getPosts = async (req, res) => {
   const paging = pagination(req.query);
@@ -108,21 +109,34 @@ exports.createPost = async (req, res) => {
     return res.status(400).json({ success: false, message: 'scholarship_id hoặc image_url không hợp lệ!' });
   }
 
+  let mentions;
+  try { mentions = extractMentions(title.trim(), content.trim()); }
+  catch (error) { return res.status(400).json({ success: false, message: error.message }); }
+  let client;
   try {
+    client = await pool.connect();
+    await client.query('BEGIN');
     // A post may only reference a currently published scholarship.
-    const result = await pool.query(
+    const result = await client.query(
       'INSERT INTO posts (author_id, scholarship_id, title, content, image_url) ' +
       'SELECT $1, $2, $3, $4, $5 WHERE $2::integer IS NULL OR EXISTS ' +
       "(SELECT 1 FROM scholarships WHERE id = $2 AND status = 'published') RETURNING *",
       [req.user.id, scholarshipId, title.trim(), content.trim(), imageUrl]
     );
     if (!result.rows.length) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Không tìm thấy học bổng đã công khai!' });
     }
-    return res.status(201).json({ success: true, message: 'Đăng bài viết thành công!', data: result.rows[0] });
+    const post = result.rows[0];
+    post.mentions = await saveMentions(client, post, mentions, req.user.id);
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, message: 'Đăng bài viết thành công!', data: post });
   } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
     req.logError?.(err);
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ' });
+  } finally {
+    client?.release();
   }
 };
 

@@ -43,7 +43,7 @@ exports.register = async (req, res) => {
     );
     const user = inserted.rows[0];
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, is_mentor: user.is_mentor },
+      { id: user.id, email: user.email, role: user.role, is_mentor: user.is_mentor, v: user.token_version || 0 },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
     );
@@ -108,6 +108,7 @@ exports.login = async (req, res) => {
     const token = jwt.sign(
       {
         id: user.id,
+        v: user.token_version || 0,
         email: user.email,
         role: user.role,
         is_mentor: user.is_mentor,
@@ -116,6 +117,7 @@ exports.login = async (req, res) => {
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" },
     );
 
+    delete user.token_version;
     delete user.password_hash;
     delete user.reset_password_token;
     delete user.reset_password_expires;
@@ -146,7 +148,7 @@ exports.forgotPassword = async (req, res) => {
     });
   }
 
-  if (!isPasswordResetEmailConfigured()) {
+  if (!isPasswordResetEmailConfigured(req.passwordResetAudience)) {
     return res.status(503).json({
       success: false,
       message: "Chức năng khôi phục mật khẩu chưa được cấu hình.",
@@ -166,8 +168,9 @@ exports.forgotPassword = async (req, res) => {
                AND reset_password_expires > NOW() + INTERVAL '14 minutes') AS recently_requested
        FROM users
        WHERE email = $1 AND is_active = TRUE
+         AND ($2::boolean = FALSE OR role = 'admin')
        LIMIT 1`,
-      [email.trim().toLowerCase()],
+      [email.trim().toLowerCase(), req.passwordResetAudience === 'admin'],
     );
 
     if (result.rows.length === 0 || result.rows[0].recently_requested) {
@@ -188,7 +191,7 @@ exports.forgotPassword = async (req, res) => {
     );
 
     try {
-      await sendPasswordResetEmail(user.email, token);
+      await sendPasswordResetEmail(user.email, token, { audience: req.passwordResetAudience });
     } catch (sendError) {
       // Clear only our token, avoiding deletion of a newer concurrent request.
       await pool.query(
@@ -314,5 +317,27 @@ exports.getMe = async (req, res) => {
       success: false,
       message: "Lỗi hệ thống máy chủ",
     });
+  }
+};
+
+exports.changePassword = async (req, res) => {
+  const { current_password: current, new_password: next } = req.body || {};
+  if (typeof current !== 'string' || !current || typeof next !== 'string' ||
+      Buffer.byteLength(next, 'utf8') < 8 || Buffer.byteLength(next, 'utf8') > 72 || next === current) {
+    return res.status(400).json({ success: false, message: 'Nhập mật khẩu hiện tại và mật khẩu mới khác mật khẩu cũ (8–72 byte).' });
+  }
+  try {
+    const row = (await pool.query('SELECT password_hash FROM users WHERE id=$1 AND is_active=TRUE', [req.user.id])).rows[0];
+    if (!row || !await bcrypt.compare(current, row.password_hash)) {
+      return res.status(400).json({ success: false, message: 'Mật khẩu hiện tại không đúng.' });
+    }
+    const hash = await bcrypt.hash(next, 12);
+    const saved = await pool.query(`UPDATE users SET password_hash=$1, updated_at=NOW()
+      WHERE id=$2 AND password_hash=$3 RETURNING id`, [hash, req.user.id, row.password_hash]);
+    if (!saved.rows.length) return res.status(409).json({ success: false, message: 'Tài khoản vừa thay đổi. Vui lòng đăng nhập lại.' });
+    return res.json({ success: true, message: 'Đã đổi mật khẩu và kết thúc các phiên đăng nhập cũ. Vui lòng đăng nhập lại.' });
+  } catch (error) {
+    req.logError?.(error);
+    return res.status(500).json({ success: false, message: 'Không thể đổi mật khẩu.' });
   }
 };

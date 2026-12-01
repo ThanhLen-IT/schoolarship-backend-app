@@ -8,6 +8,7 @@ function toPublicScholarship(row) {
     reviewed_by,
     reviewed_at,
     rejection_reason,
+    official_url_key,
     ...publicData
   } = row;
   return {

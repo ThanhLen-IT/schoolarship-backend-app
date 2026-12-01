@@ -1,5 +1,49 @@
 # Nội dung chi tiết học bổng từ YBOX
 
+## Lấy nhiều hơn 10 bài
+
+Trong webadmin, chọn nguồn `ybox-all` để lấy tối đa **200 URL bài học bổng**
+trong một lượt, không giới hạn khu vực hoặc bậc học. Bốn nguồn riêng
+`ybox-bachelor`, `ybox-master`, `ybox-phd`, `ybox-exchange` được nâng lên
+**100 bài/nguồn**; các nguồn riêng này vẫn dùng bộ lọc Châu Á cũ.
+`all` chạy UIT, nguồn YBOX toàn cầu rồi đến các nguồn YBOX riêng.
+
+YBOX dùng cuộn tải tiếp. Crawler cuộn đến `#tmp-check`, đợi URL mới xuất hiện
+trong danh sách chính `.col-md-9`, rồi gom URL duy nhất cho đến khi đạt giới
+hạn hoặc đủ tổng kết quả YBOX công bố. Không lấy cột bài gợi ý, placeholder,
+tin có nhãn tuyển dụng hoặc link ngoài đường dẫn `/hoc-bong/`. Nhãn học bổng
+của YBOX vẫn có thể bao gồm khóa học hay bài hướng dẫn; AI/Admin cần kiểm
+tra nội dung trước khi công khai. Nguồn `ybox-all` để bậc học `unknown` và
+không gán sẵn châu lục; AI/Admin bổ sung thông tin có dẫn chứng.
+
+Giới hạn và thời gian chờ nằm trong `src/config/crawlerConfig.js`:
+
+| Cấu hình | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `maxItems` | 200 toàn cầu, 100 mỗi nhóm | Số URL học bổng duy nhất xem xét mỗi lượt, gồm cả bài đã có |
+| `pagination.maxBatches` | 40 | Giới hạn lượt đọc danh sách, gồm lượt đầu |
+| `pagination.maxIdleRounds` | 2 | Số lần chờ liên tiếp không nhận URL mới trước khi dừng |
+| `pagination.waitTimeoutMs` | 10000 | Thời gian tối đa chờ mỗi lượt tải thêm |
+| `pagination.requestDelayMs` | 1500 | Nghỉ trước mỗi lần cuộn |
+
+Không có tổng kết quả đáng tin cậy hoặc tải thêm lỗi/đứng thì giữ các bài đã
+lấy được, ghi cảnh báo vào `scholarship_crawl_logs.error_message` và trả
+`completed_with_errors`. Giới hạn lượt đọc cũng ghi cảnh báo nếu chưa đạt
+số bài và chưa xác nhận hết danh sách. Không báo đã lấy đủ khi chỉ đọc được
+trang đầu. Crawl lớn có thể mất nhiều phút do tải chi tiết từng bài.
+
+Bài có `source_url` đã tồn tại được bỏ qua trước khi tải chi tiết và được tính
+vào `skipped`; không ghi đè bài admin đã sửa. Chống trùng `official_url` và
+đợt học bổng vẫn áp dụng khi AI/Admin điền dữ liệu và duyệt, xem
+`docs/SCHOLARSHIP_DUPLICATES.md`. Số lưu mới có thể thấp hơn giới hạn vì
+bài trùng giữa các nhóm hoặc nguồn không có đủ bài; 200 bài crawl không bảo
+đảm 200 học bổng hợp lệ sau kiểm duyệt.
+
+Sau khi cập nhật code và restart backend, tải lại trang crawler để nhận danh
+sách nguồn mới. Thay đổi này không cần migration hay tạo lại database.
+
+## Lấy nội dung bài viết
+
 YBOX đặt nội dung bài viết trong `#post-content`. Khối `.content-wrapper` bao
 gồm cả hồ sơ người đăng, thông tin theo dõi, quảng cáo, nút tương tác và gợi ý
 bài viết. Crawler chỉ lấy `#post-content`, đợi thẻ này xuất hiện sau khi mở trang,

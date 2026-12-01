@@ -5,6 +5,10 @@ const { verifyToken } = require('../middlewares/authMiddleware');
 
 // Toàn bộ API này đều yêu cầu đăng nhập
 router.use(verifyToken);
+const publicUsers = require('../controllers/publicUserController');
+router.get('/search', publicUsers.search);
+router.get('/by-username/:username', publicUsers.byUsername);
+router.get('/:id/public', publicUsers.byId);
 
 const mobile = require('../controllers/mobileController');
 const files = require('../controllers/mobileFilesController');
