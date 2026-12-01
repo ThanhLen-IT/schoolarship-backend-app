@@ -131,7 +131,8 @@ test('UIT shares PostgreSQL persistence: pending, original/safe HTML, idempotenc
   assert.match(rows[0].original_content_html, /<script/);
   assert.doesNotMatch(rows[0].content_html, /<script|unsafe|PRIVATE REPLY/);
   assert.match(rows[0].content_html, /https:\/\/forum.uit.edu.vn\/uploads\/form.pdf/);
-  const logs = (await db.query('SELECT status, failed_count FROM scholarship_crawl_logs')).rows;
+  const logs = (await db.query('SELECT status, failed_count, skipped_count FROM scholarship_crawl_logs ORDER BY id')).rows;
   assert.equal(logs.length, 2);
   assert.ok(logs.every(log => log.status === 'completed_with_errors' && log.failed_count === 1));
+  assert.deepEqual(logs.map(log => log.skipped_count), [3,4]);
 });

@@ -219,9 +219,9 @@ async function crawlScholarships(config) {
     await pool.query(
       `UPDATE scholarship_crawl_logs
              SET finished_at = CURRENT_TIMESTAMP, found_count = $1, saved_count = $2,
-                 failed_count = $3, status = $5, error_message = $6
+                 failed_count = $3, status = $5, error_message = $6, skipped_count = $7
              WHERE id = $4`,
-      [found, saved, failed, logId, failed > 0 ? 'completed_with_errors' : 'completed', listWarning],
+      [found, saved, failed, logId, failed > 0 ? 'completed_with_errors' : 'completed', listWarning, skipped],
     );
 
     console.log(
@@ -232,9 +232,9 @@ async function crawlScholarships(config) {
     await pool.query(
       `UPDATE scholarship_crawl_logs
              SET finished_at = CURRENT_TIMESTAMP, found_count = $1, saved_count = $2,
-                 failed_count = $3, status = 'failed', error_message = $4
+                 failed_count = $3, status = 'failed', error_message = $4, skipped_count = $6
              WHERE id = $5`,
-      [found, saved, failed, error.message, logId],
+      [found, saved, failed, error.message, logId, skipped],
     );
     console.error(`🔥 [${config.key}] LỖI:`, error.message);
     return {

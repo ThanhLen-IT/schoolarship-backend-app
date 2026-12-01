@@ -198,3 +198,40 @@ test('Mentor discovery filters approved verification and ratings by the selected
   assert.match(calls[1].sql, /ma\.scholarship_id = \$1/);
   assert.deepEqual(JSON.stringify(calls[0].params), JSON.stringify([123]));
 });
+
+
+test('scholarship ranking caps the complete leaderboard at eight before pagination and excludes unranked mentors', async () => {
+  const base = { full_name: 'Mentor', decided_count: 10, awarded_count: 9,
+    rating_count: 10, avg_rating: 5, started_count: 10, completed_count: 10,
+    request_count: 10, responded_count: 10 };
+  const rows = Array.from({ length: 12 }, (_, i) => ({ ...base, mentor_id: 12 - i }));
+  rows.push({ ...base, mentor_id: 99, decided_count: 0 });
+  const ctrl = loadController('src/controllers/mentorRankingController.js', {
+    '../config/db': { async query(sql) { return { rows: sql.includes('FROM scholarships WHERE')
+      ? [{ id: 12, title: 'Published' }] : rows }; } },
+    '../utils/mentorRanking': { WEIGHTS: {}, MIN_SAMPLE_SIZE: 5, rankMentors }
+  });
+  const all = response();
+  await ctrl.getRanking({ query: { scholarship_id: '12', limit: '100' } }, all);
+  assert.equal(all.body.data.length, 8);
+  assert.equal(all.body.total, 8);
+  assert.equal(all.body.limit, 8);
+  assert.equal(all.body.totalPages, 1);
+  assert.deepEqual(Array.from(all.body.data, x => x.mentor_id), [1,2,3,4,5,6,7,8]);
+  const pageTwo = response();
+  await ctrl.getRanking({ query: { scholarship_id: '12', page: '2', limit: '100' } }, pageTwo);
+  assert.equal(pageTwo.body.data.length, 0);
+  const smallPage = response();
+  await ctrl.getRanking({ query: { scholarship_id: '12', page: '2', limit: '3' } }, smallPage);
+  assert.equal(smallPage.body.total, 8);
+  assert.deepEqual(Array.from(smallPage.body.data, x => x.mentor_id), [4,5,6]);
+  const emptyCtrl = loadController('src/controllers/mentorRankingController.js', {
+    '../config/db': { async query(sql) { return { rows: sql.includes('FROM scholarships WHERE')
+      ? [{ id: 12 }] : [{ ...base, mentor_id: 99, decided_count: 0 }] }; } },
+    '../utils/mentorRanking': { WEIGHTS: {}, MIN_SAMPLE_SIZE: 5, rankMentors }
+  });
+  const empty = response();
+  await emptyCtrl.getRanking({ query: { scholarship_id: '12' } }, empty);
+  assert.equal(empty.body.data.length, 0);
+  assert.equal(empty.body.total, 0);
+});

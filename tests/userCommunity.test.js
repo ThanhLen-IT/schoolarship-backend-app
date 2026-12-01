@@ -13,6 +13,7 @@ function load(relativePath, mocks = {}) {
     exports: moduleObject.exports,
     require(name) {
       if (Object.prototype.hasOwnProperty.call(mocks, name)) return mocks[name];
+      if (name === '../services/postMentionService') return require('../src/services/postMentionService');
       throw new Error('Missing mock: ' + name);
     },
     console: { error() {} },

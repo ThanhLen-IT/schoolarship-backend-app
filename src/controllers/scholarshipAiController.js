@@ -33,7 +33,7 @@ exports.enqueue = async (req, res) => {
   try {
     const ids = parseIds(req.params.id ? [req.params.id] : req.body?.scholarship_ids);
     if (!ids.length) throw aiError('AI_INVALID_IDS', 'Chọn ít nhất một học bổng.');
-    const data = await service.enqueue(ids.map(id => ({ id, adminId: req.user.id })));
+    const data = await service.enqueueTracked(ids, req.user.id);
     res.status(data.reviews.length ? 202 : 422).json({
       success: data.reviews.length > 0,
       message: data.reviews.length ? 'Đã đưa bài vào hàng đợi hoặc dùng lại kết quả AI đã có.' : 'Không có bài đủ điều kiện để phân tích AI.', data,
@@ -69,3 +69,8 @@ exports.apply = async (req, res) => {
   } catch (error) { fail(error, req, res); }
 };
 exports.startWorker = service.startWorker;
+
+exports.batches = async (req,res) => {
+  try { res.set('Cache-Control','no-store'); res.json({ success:true, data:await service.batches(req.user.id) }); }
+  catch(error) { fail(error,req,res); }
+};

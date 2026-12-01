@@ -57,6 +57,7 @@ const crawlConfigs = [
   {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-all",
+    label: "YBOX toàn cầu",
     enabled: true,
     sourceUrl: "https://ybox.vn/hoc-bong-du-hoc-tk-c2",
     // All regions and levels; AI/Admin determine actual eligibility from the article.
@@ -66,6 +67,7 @@ const crawlConfigs = [
   {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-bachelor",
+    label: "YBOX cử nhân — Châu Á",
     enabled: true,
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-cu-nhan-tk-c2t3g1",
@@ -74,6 +76,7 @@ const crawlConfigs = [
   {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-master",
+    label: "YBOX thạc sĩ — Châu Á",
     enabled: true,
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-thac-si-tk-c2t3g2",
@@ -82,6 +85,7 @@ const crawlConfigs = [
   {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-phd",
+    label: "YBOX tiến sĩ — Châu Á",
     enabled: true,
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-tien-si-nghien-cuu-sinh-tk-c2t3g3",
@@ -90,6 +94,7 @@ const crawlConfigs = [
   {
     ...COMMON_YBOX_CONFIG,
     key: "ybox-exchange",
+    label: "YBOX trao đổi ngắn hạn — Châu Á",
     enabled: true,
     sourceUrl:
       "https://ybox.vn/hoc-bong-du-hoc-tai-chau-a-singapore-nhat-ban-han-quoc-trao-doi-ngan-han-and-giao-luu-van-hoa-tk-c2t3g5",

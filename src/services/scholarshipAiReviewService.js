@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { buildFilters, getSortQuery } = require('../utils/scholarshipQuery');
 const { FIELDS, aiError, buildSource, sourceHash, processAiOutput } = require('../utils/scholarshipAiOutput');
 const { getAiConfig, generateReview } = require('./scholarshipAiProvider');
@@ -13,15 +14,15 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       counts: Object.fromEntries(counts.rows.map(row => [row.status, row.count])) };
   }
 
-  async function enqueue(ids) {
+  async function enqueue(ids, connection = db) {
     const cfg = config();
     if (!cfg.configured) throw aiError('AI_NOT_CONFIGURED', 'Chưa bật AI hoặc chưa cấu hình GEMINI_API_KEY và GEMINI_MODEL trên backend.', 503);
-    const active = await db.query("SELECT COUNT(*)::int AS count FROM scholarship_ai_reviews WHERE status IN ('queued', 'running')");
+    const active = await connection.query("SELECT COUNT(*)::int AS count FROM scholarship_ai_reviews WHERE status IN ('queued', 'running')");
     if (active.rows[0].count >= 1000) throw aiError('AI_QUEUE_FULL', 'Hàng đợi đang đầy. Chờ các bài hiện tại xử lý xong.', 429);
     const reviews = [], skipped = [];
     let activeCount = active.rows[0].count;
     for (const { id, adminId } of ids) {
-      const found = await db.query('SELECT * FROM scholarships WHERE id = $1', [id]);
+      const found = await connection.query('SELECT * FROM scholarships WHERE id = $1', [id]);
       const row = found.rows[0];
       if (!row || row.status !== 'pending') {
         skipped.push({ scholarship_id: id, reason: row ? 'Chỉ phân tích học bổng đang chờ duyệt.' : 'Không tìm thấy học bổng.' });
@@ -31,7 +32,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       try { source = buildSource(row); }
       catch (error) { skipped.push({ scholarship_id: id, reason: error.publicMessage }); continue; }
       const hash = sourceHash(row);
-      const existing = await db.query(
+      const existing = await connection.query(
         `SELECT ${REVIEW_COLUMNS} FROM scholarship_ai_reviews WHERE scholarship_id = $1 ORDER BY id DESC LIMIT 1`,
         [id],
       );
@@ -45,14 +46,14 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
         continue;
       }
       const snapshot = { source, original: Object.fromEntries(FIELDS.map(field => [field, row[field] ?? null])) };
-      const inserted = await db.query(
+      const inserted = await connection.query(
         `INSERT INTO scholarship_ai_reviews (scholarship_id, requested_by, source_hash, source_snapshot, model)
          VALUES ($1, $2, $3, $4::jsonb, $5) ON CONFLICT DO NOTHING RETURNING ${REVIEW_COLUMNS}`,
         [id, adminId, hash, JSON.stringify(snapshot), cfg.model],
       );
       if (inserted.rows.length) { reviews.push(inserted.rows[0]); activeCount++; }
       else {
-        const concurrent = await db.query(`SELECT ${REVIEW_COLUMNS} FROM scholarship_ai_reviews WHERE scholarship_id = $1 ORDER BY id DESC LIMIT 1`, [id]);
+        const concurrent = await connection.query(`SELECT ${REVIEW_COLUMNS} FROM scholarship_ai_reviews WHERE scholarship_id = $1 ORDER BY id DESC LIMIT 1`, [id]);
         if (concurrent.rows.length) reviews.push(concurrent.rows[0]);
       }
     }
@@ -74,13 +75,47 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
     } catch (error) {
       throw aiError('AI_INVALID_FILTERS', error.message);
     }
-    // Snapshot a bounded set of IDs before enqueuing: jobs changing AI state do
-    // not shift pagination and cause skipped or duplicated candidates.
-    const selected = await db.query(`SELECT id FROM scholarships ${selection.whereClause}
-      ORDER BY ${getSortQuery(filters.sort)} LIMIT $${selection.params.length + 1}`,
-    [...selection.params, limit]);
-    const result = await enqueue(selected.rows.map(row => ({ id: row.id, adminId })));
-    return { ...result, matched: selected.rows.length, limit };
+    return trackedBatch({ filters, selection, limit, adminId });
+  }
+
+  async function trackedBatch({ filters = {}, selection, limit, adminId, ids }) {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const selected = ids || (await client.query(`SELECT id FROM scholarships ${selection.whereClause}
+        ORDER BY ${getSortQuery(filters.sort)} LIMIT $${selection.params.length + 1}`,
+      [...selection.params, limit])).rows.map(row => row.id);
+      const result = await enqueue(selected.map(id => ({ id, adminId })), client);
+      const batchId = randomUUID();
+      await client.query(`INSERT INTO scholarship_ai_batches(id,requested_by,filters,item_limit,matched,skipped)
+        VALUES($1,$2,$3::jsonb,$4,$5,$6::jsonb)`,
+      [batchId, adminId, JSON.stringify(filters), limit, selected.length, JSON.stringify(result.skipped)]);
+      if (result.reviews.length) await client.query(`INSERT INTO scholarship_ai_batch_items(batch_id,review_id)
+        SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING`, [batchId, result.reviews.map(row => row.id)]);
+      await client.query('COMMIT');
+      return { ...result, batch_id: batchId, matched: selected.length, limit };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async function enqueueTracked(ids, adminId) {
+    return trackedBatch({ ids, adminId, limit: Math.max(1, ids.length), filters: { selection: 'ids' } });
+  }
+
+  async function batches(adminId) {
+    const rows = await db.query(`SELECT b.id,b.filters,b.item_limit,b.matched,b.skipped,b.created_at,
+      COUNT(r.id)::int AS total,
+      COUNT(r.id) FILTER(WHERE r.status='queued')::int AS queued,
+      COUNT(r.id) FILTER(WHERE r.status='running')::int AS running,
+      COUNT(r.id) FILTER(WHERE r.status IN ('completed','applied'))::int AS completed,
+      COUNT(r.id) FILTER(WHERE r.status IN ('failed','stale'))::int AS failed
+      FROM scholarship_ai_batches b LEFT JOIN scholarship_ai_batch_items i ON i.batch_id=b.id
+      LEFT JOIN scholarship_ai_reviews r ON r.id=i.review_id WHERE b.requested_by=$1
+      GROUP BY b.id ORDER BY b.created_at DESC,b.id DESC LIMIT 20`, [adminId]);
+    return rows.rows.map(row => ({ ...row, skipped_count: row.skipped.length,
+      progress: row.total ? Math.round(100*(row.completed+row.failed)/row.total) : 100 }));
   }
 
   async function latest(ids) {
@@ -183,7 +218,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
     timer = setTimeout(tick, 1000); timer.unref();
     return () => { stopped = true; clearTimeout(timer); };
   }
-  return { status, enqueue, enqueueFiltered, latest, runNext, apply, startWorker };
+  return { status, enqueue, enqueueFiltered, enqueueTracked, batches, latest, runNext, apply, startWorker };
 }
 
 module.exports = { createAiReviewService };

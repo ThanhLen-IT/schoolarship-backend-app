@@ -18,6 +18,7 @@ function getCrawlerSources() {
     return crawlConfigs.map((config) => ({
         key: config.key,
         sourceName: config.sourceName,
+        label: config.label || config.sourceName,
         sourceUrl: config.sourceUrl,
         enabled: config.enabled !== false,
         defaults: config.defaults,
@@ -103,7 +104,7 @@ function startCrawler(sourceKey = 'all') {
                     targets[i]
                 );
 
-                run.results.push(result);
+                run.results.push({ ...result, key: targets[i].key, sourceName: targets[i].sourceName });
 
                 // Nghỉ 3 giây giữa các nguồn
                 if (i < targets.length - 1) {
