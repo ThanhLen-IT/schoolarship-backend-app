@@ -163,7 +163,7 @@ exports.getMentors = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Từ khóa không hợp lệ!' });
         }
         params.push(`%${req.query.search}%`);
-        where.push(`(u.full_name ILIKE $${params.length} OR u.university ILIKE $${params.length})`);
+        where.push(`(u.full_name ILIKE $${params.length} OR u.university ILIKE $${params.length} OR u.username ILIKE $${params.length})`);
     }
 
     try {
@@ -185,13 +185,14 @@ exports.getMentors = async (req, res) => {
                 ) ratings ON ratings.mentor_id = u.id
             `;
         }
+        if (req.query.scholarship_id) where.push("s.status = 'published'");
         const filter = ' WHERE ' + where.join(' AND ');
         const count = await pool.query(
             'SELECT COUNT(*)::int AS total ' + scopedFrom + filter,
             params
         );
         const result = await pool.query(
-            `SELECT u.id, u.full_name, u.avatar_url, u.bio, u.skills, u.university, u.role,
+            `SELECT u.id, u.full_name, u.username, u.avatar_url, u.bio, u.skills, u.university, u.major, u.role, u.is_mentor,
                     mv.hourly_rate, mv.calendly_link, mv.qr_payment_url,
                     s.title AS scholarship_name, ratings.avg_rating,
                     COALESCE(ratings.total_reviews, 0) AS total_reviews
@@ -200,7 +201,7 @@ exports.getMentors = async (req, res) => {
              LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             [...params, limit, (page - 1) * limit]
         );
-        return res.json({ success: true, page, limit, total: count.rows[0].total, data: result.rows });
+        return res.json({ success: true, page, limit, total: count.rows[0].total, totalPages: Math.ceil(count.rows[0].total / limit), data: result.rows });
     } catch (err) {
         req.logError?.(err);
         return res.status(500).json({ success: false, message: 'Lỗi máy chủ!' });
@@ -208,36 +209,63 @@ exports.getMentors = async (req, res) => {
 };
 
 exports.getMentorDetail = async (req, res) => {
-    const mentorId = positiveId(req.params.id);
-    if (!mentorId) return res.status(400).json({ success: false, message: 'ID Mentor không hợp lệ!' });
-
-    try {
-        const result = await pool.query(
-            `SELECT u.id, u.full_name, u.avatar_url, u.bio, u.skills, u.university,
-                    u.xp_points, u.streak_count,
-                    mv.hourly_rate, mv.calendly_link, mv.qr_payment_url,
-                    s.title AS scholarship_name, ratings.avg_rating,
-                    COALESCE(ratings.total_reviews, 0) AS total_reviews
-             ${verifiedMentorsFrom} ${ratingJoin}
-             WHERE u.id = $1 AND u.role = 'mentor' AND u.is_mentor = TRUE AND u.is_active = TRUE`,
-            [mentorId]
-        );
-        if (!result.rows.length) {
-            return res.status(404).json({ success: false, message: 'Không tìm thấy Mentor đã được duyệt!' });
-        }
-        const reviews = await pool.query(
-            `SELECT mr.id, mr.rating, mr.comment, mr.created_at,
-                    u.full_name AS mentee_name, u.avatar_url AS mentee_avatar
-             FROM mentor_reviews mr
-             JOIN users u ON u.id = mr.mentee_id
-             WHERE mr.mentor_id = $1 ORDER BY mr.created_at DESC`,
-            [mentorId]
-        );
-        return res.json({ success: true, data: { mentor: result.rows[0], reviews: reviews.rows } });
-    } catch (err) {
-        req.logError?.(err);
-        return res.status(500).json({ success: false, message: 'Lỗi máy chủ!' });
-    }
+  const mentorId = positiveId(req.params.id);
+  const scholarshipId =
+    req.query?.scholarship_id == null
+      ? null
+      : positiveId(req.query.scholarship_id);
+  if (!mentorId || (req.query?.scholarship_id != null && !scholarshipId))
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: 'ID Mentor hoặc học bổng không hợp lệ!',
+      });
+  try {
+    const scopedFrom = verifiedMentorsFrom.replace(
+      "AND mv.status = 'approved'",
+      "AND mv.status = 'approved' AND ($2::integer IS NULL OR mv.scholarship_id=$2)",
+    );
+    const result = await pool.query(
+      `SELECT u.id,u.full_name,u.username,u.avatar_url,u.bio,u.skills,
+            u.university,u.major,u.role,u.is_mentor,u.xp_points,u.streak_count,mv.scholarship_id,mv.hourly_rate,mv.calendly_link,mv.qr_payment_url,
+            s.title AS scholarship_name ${scopedFrom}
+            WHERE u.id=$1 AND u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE
+              AND ($2::integer IS NULL OR s.status='published')`,
+      [mentorId, scholarshipId],
+    );
+    if (!result.rows.length)
+      return res
+        .status(404)
+        .json({
+          success: false,
+          message: 'Không tìm thấy Mentor đã được duyệt cho học bổng này!',
+        });
+    const reviews = await pool.query(
+      `SELECT mr.id,mr.rating,mr.comment,mr.created_at,
+            u.full_name AS mentee_name,u.avatar_url AS mentee_avatar FROM mentor_reviews mr
+            JOIN users u ON u.id=mr.mentee_id JOIN mentee_applications ma ON ma.id=mr.application_id
+            WHERE mr.mentor_id=$1 AND ($2::integer IS NULL OR ma.scholarship_id=$2)
+            ORDER BY mr.created_at DESC,mr.id DESC LIMIT 100`,
+      [mentorId, scholarshipId],
+    );
+    const aggregate = await pool.query(
+      `SELECT ROUND(AVG(mr.rating)::numeric,1) AS avg_rating,COUNT(*)::int AS total_reviews
+            FROM mentor_reviews mr JOIN mentee_applications ma ON ma.id=mr.application_id
+            WHERE mr.mentor_id=$1 AND ($2::integer IS NULL OR ma.scholarship_id=$2)`,
+      [mentorId, scholarshipId],
+    );
+    return res.json({
+      success: true,
+      data: {
+        mentor: { ...result.rows[0], ...aggregate.rows[0] },
+        reviews: reviews.rows,
+      },
+    });
+  } catch (err) {
+    req.logError?.(err);
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ!' });
+  }
 };
 
 exports.createMentorReview = async (req, res) => {

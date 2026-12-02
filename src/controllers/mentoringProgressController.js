@@ -109,12 +109,13 @@ exports.getMyApplications = async (req, res) => {
     const result = await pool.query(
       'SELECT ma.id, ma.mentee_id, ma.mentor_id, ma.scholarship_id, ma.status, ' +
       'ma.mentoring_started_at, ma.mentoring_completed_at, ma.scholarship_outcome, ' +
-      "ma.outcome_verified_at, ma.created_at, ma.introduction, CASE WHEN ma.mentor_id=$1 THEN 'mentor' ELSE 'mentee' END AS viewer_role, "
+      "os.id AS outcome_submission_id, os.status AS outcome_submission_status, os.outcome AS submitted_outcome, os.review_note AS outcome_review_note, ma.outcome_verified_at, ma.created_at, ma.introduction, CASE WHEN ma.mentor_id=$1 THEN 'mentor' ELSE 'mentee' END AS viewer_role, "
       + 'ma.mentor_id,ma.mentee_id, ' +
       's.title AS scholarship_title, u.full_name AS mentor_name, mentee.full_name AS mentee_name ' +
       'FROM mentee_applications ma ' +
       'LEFT JOIN scholarships s ON s.id = ma.scholarship_id ' +
       'JOIN users u ON u.id = ma.mentor_id JOIN users mentee ON mentee.id=ma.mentee_id ' +
+      "LEFT JOIN LATERAL (SELECT id,status,outcome,review_note FROM mentoring_outcome_submissions WHERE application_id=ma.id ORDER BY id DESC LIMIT 1) os ON TRUE " +
       'WHERE ma.mentee_id = $1 OR ma.mentor_id = $1 ' +
       'ORDER BY ma.created_at DESC, ma.id DESC LIMIT 100',
       [req.user.id]
@@ -174,33 +175,18 @@ exports.updateApplicationProgress = async (req, res) => {
   }
 };
 
-exports.recordOutcome = async (req, res) => {
-  const id = idOrNull(req.params.id);
-  const outcome = req.body?.outcome;
-  const note = req.body?.note == null ? null : requiredText(req.body.note, 2000);
-  if (!id || !['awarded', 'not_awarded'].includes(outcome) ||
-      (req.body?.note != null && !note)) {
-    return res.status(400).json({ success: false, message: 'ID, outcome hoặc note không hợp lệ.' });
-  }
-  try {
-    const result = await pool.query(
-      'UPDATE mentee_applications SET scholarship_outcome = $1, ' +
-      'outcome_verified_by = $2, outcome_verified_at = NOW(), outcome_note = $3 ' +
-      "WHERE id = $4 AND status = 'completed' AND scholarship_id IS NOT NULL " +
-      "AND scholarship_outcome = 'pending' " +
-      'RETURNING id, scholarship_id, mentor_id, scholarship_outcome, outcome_verified_at',
-      [outcome, req.user.id, note, id]
-    );
-    if (!result.rows.length) {
-      return res.status(409).json({
+exports.recordOutcome = (req, res) => {
+  if (
+    !idOrNull(req.body?.submission_id) ||
+    !['approved', 'rejected'].includes(req.body?.decision)
+  )
+    return res
+      .status(400)
+      .json({
         success: false,
-        message: 'Hồ sơ chưa hoàn thành, chưa tồn tại hoặc đã xác nhận kết quả.'
+        message: 'Cần minh chứng đã gửi và quyết định xét duyệt.',
       });
-    }
-    return res.json({ success: true, data: result.rows[0] });
-  } catch (error) {
-    return dbError(req, res, error);
-  }
+  return require('./mentoringOutcomeController').reviewLegacy(req, res);
 };
 
 exports.createResponseRequest = async (req, res) => {

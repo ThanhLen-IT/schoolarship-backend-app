@@ -92,6 +92,7 @@ app.get('/health/midterm', async (req, res) => {
     try {
         await pool.query('SELECT mentoring_started_at, scholarship_outcome FROM mentee_applications LIMIT 0');
         await pool.query('SELECT id FROM mentoring_response_requests LIMIT 0');
+        await pool.query('SELECT id FROM mentoring_outcome_submissions LIMIT 0');
         return res.status(200).json({ success: true, status: 'midterm_ready' });
     } catch (error) {
         req.logError?.(error);
