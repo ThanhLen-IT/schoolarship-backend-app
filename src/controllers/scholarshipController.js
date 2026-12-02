@@ -292,7 +292,7 @@ exports.getAdminScholarshipById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      data: result.rows[0],
+      data: { ...result.rows[0], ...require('../utils/scholarshipLifecycle').lifecycle(result.rows[0]) },
     });
   } catch (err) {
     req.logError?.(err);

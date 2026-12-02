@@ -399,6 +399,9 @@ test(
         let r = await api('/api/admin/scholarships?availability=expired');
         assert.equal(r.status, 200);
         assert.equal(r.body.data[0].deadline_status, 'expired');
+        r = await api(`/api/admin/scholarships/${expired}`);
+        assert.equal(r.body.data.deadline, day(-1));
+        assert.equal(r.body.data.deadline_status, 'expired');
       },
     );
     await t.test(
