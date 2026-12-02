@@ -49,6 +49,7 @@ test('registration stores normalized username and blocks short passwords', async
   const auth = load('src/controllers/authController.js', {
     '../config/db': {
       async query(sql, values) {
+        if (sql.startsWith('SELECT email,username')) return {rows:[]};
         calls.push({ sql, values });
         return { rows: [{ id: 17, email: values[0], username: values[5], role: 'user', is_mentor: false }] };
       }

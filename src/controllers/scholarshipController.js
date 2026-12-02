@@ -776,6 +776,8 @@ exports.checkDuplicates = async (req, res) => {
     return res.status(400).json({ success: false, message: 'ID loại trừ không hợp lệ.' });
   }
   try {
+    if (!normalizeOfficialUrl(body.official_url)) return res.status(422).json({success:false,
+      code:'SCHOLARSHIP_OFFICIAL_URL_REQUIRED',message:'Cần link trang chính thức để kiểm tra trùng; chưa thể kết luận khi thiếu link.'});
     const data = await findDuplicates(pool, { officialUrl: body.official_url, cycle: body.scholarship_cycle, id });
     res.json({ success: true, data });
   } catch (error) {

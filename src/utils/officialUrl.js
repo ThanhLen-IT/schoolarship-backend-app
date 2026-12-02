@@ -1,6 +1,6 @@
 // Deterministic URL normalization only. Never fetch an untrusted destination.
 function invalidUrl() {
-  return Object.assign(new Error('official_url phải là trang thông tin chính thức học bổng, không phải link form đăng ký, mạng xã hội hoặc link chuyển hướng chưa xác định.'), { code: 'INVALID_OFFICIAL_URL' });
+  return Object.assign(new Error('official_url phải là trang thông tin chính thức học bổng, không phải bài tổng hợp YBOX, link form đăng ký, mạng xã hội hoặc link chuyển hướng chưa xác định.'), { code: 'INVALID_OFFICIAL_URL' });
 }
 
 function httpUrl(raw) {
@@ -31,7 +31,7 @@ function normalizeOfficialUrl(value) {
     if (hop === 4) throw invalidUrl();
   }
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  const blocked = ['facebook.com', 'instagram.com', 'linkedin.com', 't.co', 'x.com', 'twitter.com',
+  const blocked = ['ybox.vn', 'facebook.com', 'instagram.com', 'linkedin.com', 't.co', 'x.com', 'twitter.com',
     'forms.gle', 'forms.office.com', 'forms.microsoft.com', 'typeform.com', 'jotform.com', 'surveymonkey.com'];
   if (blocked.some(domain => host === domain || host.endsWith('.' + domain)) ||
       (host === 'docs.google.com' && /^\/forms(?:\/|$)/i.test(url.pathname))) throw invalidUrl();

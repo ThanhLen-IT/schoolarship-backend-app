@@ -34,6 +34,16 @@ exports.register = async (req, res) => {
   }
 
   try {
+    // Avoid repeating an expensive bcrypt operation for an existing identity.
+    // Unique indexes remain authoritative when simultaneous registrations race.
+    const existing = await pool.query(
+      "SELECT email,username FROM users WHERE LOWER(email)=LOWER($1) OR ($2::text IS NOT NULL AND username=$2) LIMIT 2",
+      [fields.email,fields.username]
+    );
+    if (existing.rows.length) {
+      const emailTaken = existing.rows.some(row => row.email.toLowerCase() === fields.email);
+      return res.status(409).json({success:false,message:emailTaken ? "Email này đã được đăng ký!" : "Username này đã được sử dụng!"});
+    }
     const passwordHash = await bcrypt.hash(password, 12);
     const inserted = await pool.query(
       `INSERT INTO users (email, password_hash, full_name, university, major, username, role)

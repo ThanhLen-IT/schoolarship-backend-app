@@ -2,7 +2,7 @@
 
 ## Triển khai
 
-Cập nhật backend, sao lưu DB, chạy `npm run migrate:mobile`, khởi động lại dịch vụ rồi cập nhật webadmin/Android. Migration mới: `20261203_scholarship_cleanup.sql`. Không tạo lại DB.
+Cập nhật backend, sao lưu DB, chạy `npm run migrate:mobile`, khởi động lại dịch vụ rồi cập nhật webadmin/Android. Migration mới: `20261203_scholarship_cleanup.sql` và `20261203_publication_official_url.sql`. Quy tắc link chính thức và giới hạn đăng ký nằm trong `docs/P2_REVIEW_GUARDS.md`. Không tạo lại DB.
 
 Migration thêm nguồn tạo `ingestion_origin`: `crawler`, `manual`, `legacy`. Các bản ghi đang có trước migration được đánh dấu `legacy` vì các cột cũ không đủ chứng minh bài được crawl hay nhập tay. Chúng được giữ khỏi thao tác dọn hàng loạt; admin vẫn có thể kiểm tra và xóa từng bài chưa công khai, không có liên kết. Bài crawler tạo sau khi cập nhật tự mang cờ `crawler`. Không suy đoán nguồn tạo chỉ từ tên YBOX/UIT hoặc `crawled_at` (cột này trước đây có giá trị mặc định cả khi nhập tay).
 

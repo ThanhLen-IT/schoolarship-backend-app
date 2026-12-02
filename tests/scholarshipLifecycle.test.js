@@ -102,8 +102,8 @@ test(
     } = {}) {
       return (
         await db.query(
-          `INSERT INTO scholarships(title,organization,source_name,source_url,ingestion_origin,status,study_levels,deadline)
-    VALUES($1,'School',$2,$3,$4,$5,ARRAY['master'],$6) RETURNING id`,
+          `INSERT INTO scholarships(title,organization,source_name,source_url,ingestion_origin,status,study_levels,deadline,official_url)
+    VALUES($1,'School',$2,$3,$4,$5,ARRAY['master'],$6,$7) RETURNING id`,
           [
             name,
             source,
@@ -111,6 +111,7 @@ test(
             origin,
             status,
             deadline,
+            'https://school.test/program/' + Math.random(),
           ],
         )
       ).rows[0].id;
