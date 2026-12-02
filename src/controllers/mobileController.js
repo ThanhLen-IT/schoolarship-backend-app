@@ -220,11 +220,13 @@ exports.closeAccount = async (req, res) => {
       [req.user.id, `deleted-${randomUUID()}@deleted.invalid`, replacement],
     );
     const documents = await client.query(
-      "SELECT cv_file_url AS file FROM mentee_applications WHERE mentee_id=$1 UNION ALL SELECT evidence_file_url AS file FROM mentor_verifications WHERE user_id=$1",
+      "SELECT cv_file_url AS file FROM mentee_applications WHERE mentee_id=$1 UNION ALL SELECT evidence_file_url AS file FROM mentor_verifications WHERE user_id=$1 UNION ALL SELECT evidence_file_url AS file FROM mentoring_outcome_submissions WHERE submitted_by=$1",
       [req.user.id],
     );
     files = documents.rows.map((r) => r.file);
     files.push(result.rows[0].avatar_url);
+    await client.query("DELETE FROM mentoring_outcome_submissions WHERE submitted_by=$1 AND status='pending'", [req.user.id]);
+    await client.query("UPDATE mentoring_outcome_submissions SET evidence_file_url='',note=NULL WHERE submitted_by=$1", [req.user.id]);
     await client.query(
       "UPDATE mentee_applications SET cv_file_url='',introduction=NULL WHERE mentee_id=$1",
       [req.user.id],

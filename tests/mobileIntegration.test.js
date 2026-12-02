@@ -26,6 +26,7 @@ test(
     for (const migration of [
       "20261110_midterm_mentor_ranking.sql",
       "20261111_mobile_completion.sql",
+      "20261202_mentoring_outcome_submissions.sql",
     ])
       await db.exec(
         await fs.readFile(
