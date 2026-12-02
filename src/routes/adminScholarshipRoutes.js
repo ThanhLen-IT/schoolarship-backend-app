@@ -12,6 +12,10 @@ const {
 // và tài khoản phải có role = 'admin'.
 router.use(verifyToken, authorizeRoles("admin"));
 
+const cleanup = require('../controllers/scholarshipCleanupController');
+router.post('/cleanup/preview', cleanup.preview);
+router.post('/cleanup/execute', cleanup.execute);
+
 const ai = require('../controllers/scholarshipAiController');
 router.post('/duplicates/check', scholarshipController.checkDuplicates);
 router.get('/ai/status', ai.status);

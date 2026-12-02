@@ -241,7 +241,7 @@ exports.getAdminScholarships = async (req, res) => {
       limit,
       total,
       totalPages: Math.ceil(total / limit),
-      data: dataResult.rows,
+      data: dataResult.rows.map(row => ({...row, ...require('../utils/scholarshipLifecycle').lifecycle(row)})),
     });
   } catch (err) {
     req.logError?.(err);
@@ -766,54 +766,7 @@ exports.archiveScholarship = async (req, res) => {
 // DELETE /api/admin/scholarships/:id
 // ======================================================
 
-exports.deleteScholarship = async (req, res) => {
-  const { id } = req.params;
-
-  if (!isValidId(id)) {
-    return res.status(400).json({
-      success: false,
-      message: "ID học bổng không hợp lệ.",
-    });
-  }
-
-  try {
-    const result = await pool.query(
-      `DELETE FROM scholarships
-             WHERE id = $1
-             RETURNING id`,
-      [id],
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Không tìm thấy học bổng.",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Đã xóa học bổng.",
-      deletedId: result.rows[0].id,
-    });
-  } catch (err) {
-    req.logError?.(err);
-
-    // 23503: Vi phạm khóa ngoại
-    if (err.code === "23503") {
-      return res.status(409).json({
-        success: false,
-        message:
-          "Không thể xóa học bổng vì đang được dữ liệu khác tham chiếu. Hãy sử dụng chức năng lưu trữ.",
-      });
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: "Không thể xóa học bổng.",
-    });
-  }
-};
+exports.deleteScholarship = (req,res) => require('./scholarshipCleanupController').deleteOne(req,res);
 
 // Admin-only check for the unsaved official URL and confirmed edition.
 exports.checkDuplicates = async (req, res) => {

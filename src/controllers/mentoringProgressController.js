@@ -55,6 +55,16 @@ exports.createApplication = async (req, res) => {
     // Serialize application creation per mentee and prevent duplicate active applications.
     await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [menteeId]);
 
+    const scholarship = await client.query(
+      "SELECT id, deadline IS NOT NULL AND deadline < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS is_expired FROM scholarships WHERE id=$1 AND status='published' FOR SHARE",
+      [scholarshipId]
+    );
+    if (!scholarship.rows.length || scholarship.rows[0].is_expired) {
+      await client.query('ROLLBACK');
+      return res.status(scholarship.rows.length ? 409 : 404).json({success:false,
+        code: scholarship.rows.length ? 'SCHOLARSHIP_EXPIRED' : 'SCHOLARSHIP_NOT_FOUND',
+        message: scholarship.rows.length ? 'Học bổng đã hết hạn; không thể đăng ký mentoring mới cho kỳ này.' : 'Không tìm thấy học bổng đã công khai.'});
+    }
     const mentor = await client.query(
       'SELECT u.id FROM users u JOIN scholarships s ON s.id = $2 AND s.status = ' +
       "'published' WHERE u.id = $1 AND u.role = 'mentor' AND u.is_mentor = TRUE " +

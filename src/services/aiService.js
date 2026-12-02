@@ -3,15 +3,13 @@ const { getAiConfig } = require('./scholarshipAiProvider');
 const cache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-function todayInVietnam(now) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+const { todayInVietnam, deadlineDate } = require('../utils/scholarshipLifecycle');
 function eligibility(profile, scholarship, now) {
   if (scholarship.status !== 'published') return null;
   const notes = [];
   if (scholarship.deadline) {
-    const date = new Date(scholarship.deadline);
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) < todayInVietnam(now)) return null;
+    const date = deadlineDate(scholarship.deadline);
+    if (!date || date < todayInVietnam(now)) return null;
   } else notes.push('Chưa rõ hạn nộp; cần kiểm tra trên trang chính thức.');
   const levels = Array.isArray(scholarship.study_levels) ? scholarship.study_levels : [];
   const known = levels.filter(level => !['unknown'].includes(level));

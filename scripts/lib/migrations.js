@@ -13,6 +13,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261130_admin_completion.sql',
   '20261201_post_mentions.sql',
   '20261202_mentoring_outcome_submissions.sql',
+  '20261203_scholarship_cleanup.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {
