@@ -63,15 +63,17 @@ Nếu báo tên đã tồn tại, dùng tên DB trống khác nhất quán ở b
 
 ```bash
 read -r -p 'Email admin mới: ' ADMIN_EMAIL
+read -r -p 'Username admin mới (ví dụ @len123): ' ADMIN_USERNAME
 read -r -s -p 'Mật khẩu admin mới (12–72 byte UTF-8): ' ADMIN_PASSWORD
 printf '\n'
-export ADMIN_EMAIL ADMIN_PASSWORD
+export ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
 npm run init:fresh -- --database=scholarship_db_v2
-unset ADMIN_EMAIL ADMIN_PASSWORD
+unset ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
 ```
 
 `init:fresh` dùng DB_HOST/DB_PORT/DB_USER/DB_PASSWORD trong `.env`, nhưng database đích lấy từ `--database`.
 ADMIN_NAME có thể đặt thêm qua biến môi trường. Mật khẩu được băm bcrypt, không được ghi ra log hay SQL xuất sẵn.
+ADMIN_USERNAME là bắt buộc; chuẩn hóa bỏ @, chuyển chữ thường, kiểm tra trùng.
 Kết quả mong đợi: `Đã khởi tạo DB mới: scholarship_db_v2`, email admin và thông báo chỉ có một admin.
 
 ### 4. Chuyển backend sang DB mới

@@ -28,15 +28,17 @@ test('admin creation hashes passwords, keeps existing accounts unchanged and rej
   t.after(() => db.close());
   await db.exec(await fs.readFile(path.join(__dirname, 'fixtures/database-v1-schema.sql'), 'utf8'));
   await db.exec('SET search_path TO public');
-  const env = { ADMIN_EMAIL: ' Admin@Example.Test ', ADMIN_PASSWORD: 'AdminFixturePassword123' };
+  const env = { ADMIN_EMAIL: ' Admin@Example.Test ', ADMIN_USERNAME: ' @Admin123 ', ADMIN_PASSWORD: 'AdminFixturePassword123' };
   const fields = adminFields(env);
   assert.equal(fields.email, 'admin@example.test');
-  for (const patch of [{ ADMIN_EMAIL: 'bad' }, { ADMIN_PASSWORD: 'short' }, { ADMIN_PASSWORD: 'x'.repeat(73) }, { ADMIN_NAME: ' ' }]) {
+  assert.equal(fields.username, 'admin123');
+  for (const patch of [{ ADMIN_EMAIL: 'bad' }, { ADMIN_USERNAME: undefined }, { ADMIN_USERNAME: '' }, { ADMIN_USERNAME: 'bad name' }, { ADMIN_PASSWORD: 'short' }, { ADMIN_PASSWORD: 'x'.repeat(73) }, { ADMIN_NAME: ' ' }]) {
     assert.throws(() => adminFields({ ...env, ...patch }));
   }
   const created = await createAdmin(db, fields);
   assert.equal(created.created, true);
   assert.equal(created.user.role, 'admin');
+  assert.equal(created.user.username, 'admin123');
   assert.equal(created.user.is_active, true);
   assert.equal(created.user.password_hash, undefined);
   const getUser = async () => (await db.query('SELECT * FROM users WHERE id=$1', [created.user.id])).rows[0];
@@ -119,7 +121,7 @@ test('demo dataset uses the supplied schema, rolls back cleanly and supports rea
   const admin = users.find(u => u.role === 'admin');
   const student = users.find(u => u.email.startsWith('student01@'));
   assert.ok(await bcrypt.compare(options.password, student.password_hash));
-  const realAdmin = adminFields({ ADMIN_EMAIL: 'owner@example.test', ADMIN_PASSWORD: 'OwnerFixturePassword123' });
+  const realAdmin = adminFields({ ADMIN_EMAIL: 'owner@example.test', ADMIN_USERNAME: 'owner_admin', ADMIN_PASSWORD: 'OwnerFixturePassword123' });
   await createAdmin(db, realAdmin);
   const login = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -169,4 +171,24 @@ test('demo dataset uses the supplied schema, rolls back cleanly and supports rea
   assert.equal(Number(audit.rows[0].admin_id), admin.id);
   assert.equal(Number(audit.rows[0].target_id), scholarshipId);
   assert.equal(audit.rows[0].decision, 'approved');
+});
+
+test('legacy admin receives a unique username only with its current password; retries preserve credentials', {timeout:60000}, async t=>{
+  const db=new PGlite();t.after(()=>db.close());
+  await db.exec(await fs.readFile(path.join(__dirname,'../database/schema-v2.sql'),'utf8'));await db.exec('SET search_path TO public');
+  const fields=adminFields({ADMIN_EMAIL:'legacy@admin.test',ADMIN_USERNAME:'@LegacyAdmin',ADMIN_PASSWORD:'LegacyPassword123!'});
+  const hash=await bcrypt.hash(fields.password,4);
+  const id=(await db.query("INSERT INTO users(email,password_hash,full_name,role) VALUES($1,$2,'Legacy','admin') RETURNING id",[fields.email,hash])).rows[0].id;
+  await assert.rejects(createAdmin(db,{...fields,password:'WrongPassword123!'}),/mật khẩu hiện tại/);
+  assert.equal((await db.query('SELECT username FROM users WHERE id=$1',[id])).rows[0].username,null);
+  const saved=await createAdmin(db,fields);assert.equal(saved.created,false);assert.equal(saved.usernameAdded,true);assert.equal(saved.user.username,'legacyadmin');assert.equal(saved.user.password_hash,undefined);
+  const row=(await db.query('SELECT password_hash,token_version FROM users WHERE id=$1',[id])).rows[0];assert.equal(row.password_hash,hash);assert.equal(row.token_version,0);
+  assert.equal((await createAdmin(db,fields)).usernameAdded,false);
+  await assert.rejects(createAdmin(db,{...fields,username:'different_admin'}),/username khác/);
+  await assert.rejects(createAdmin(db,{...fields,email:'second@admin.test'}),/Username này đã/);
+  await db.query("INSERT INTO users(email,password_hash,full_name,username) VALUES('occupied@test.invalid','unused','User','taken_handle')");
+  await assert.rejects(createAdmin(db,{...fields,email:'new@admin.test',username:'taken_handle'}),/Username này đã/);
+  await db.query('UPDATE users SET username=NULL WHERE id=$1',[id]);
+  const raced={query:async(sql,values)=>{if(sql.startsWith('UPDATE users SET username'))return{rows:[]};return db.query(sql,values);}};
+  await assert.rejects(createAdmin(raced,fields),/vừa thay đổi/);
 });

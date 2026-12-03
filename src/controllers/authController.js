@@ -27,7 +27,7 @@ exports.register = async (req, res) => {
       full_name: checkOptionalText(full_name, "Họ tên", 100, false),
       university: university === undefined ? null : checkOptionalText(university, "Trường đại học", 150),
       major: major === undefined ? null : checkOptionalText(major, "Ngành học", 150),
-      username: username === undefined ? null : normalizeUsername(username)
+      username: normalizeUsername(username)
     };
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message });

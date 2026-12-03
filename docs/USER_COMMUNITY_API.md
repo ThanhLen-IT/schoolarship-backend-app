@@ -12,14 +12,14 @@ Checked against the existing `Database-v1.0` schema:
 - `username` is a public **handle**, not a replacement for the immutable numeric `users.id`.
 - Accept `@KimLoan12` on registration/profile update, save `kimloan12` in the DB.
 - If a username conflicts case-insensitively, PostgreSQL's existing unique index rejects it and the API responds HTTP 409.
-- Leaving `username` absent at registration preserves backward compatibility; setting it to `null` in profile update clears it.
+- New registration requires a nonempty valid `username`; missing/null/invalid values return HTTP 400. Existing accounts remain intact and may still log in by email. Profile updates retain their existing nullable compatibility behavior.
 - Newly registered accounts require a password of 8–72 UTF-8 bytes.
 - All stored new account emails are lower-case; login supports case-insensitive email lookup.
 - Role, XP, mentor flags and account status **cannot be updated** by profile API.
 
 | Method | Endpoint | Auth | Body/Notes |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | `{email, password, full_name, username?, university?, major?}` |
+| POST | `/api/auth/register` | Public | `{email, password, full_name, username, university?, major?}` |
 | POST | `/api/auth/login` | Public | Existing `{email,password}`, or `{username:"@kimloan12",password}`, or `{identifier:"@kimloan12",password}` |
 | GET | `/api/auth/me` | JWT | Adds `username`, `major`, `skills` |
 | PUT | `/api/users/profile` | JWT | One or more of `full_name`, `username`, `university`, `major`, `bio`, `skills`, `avatar_url` |
