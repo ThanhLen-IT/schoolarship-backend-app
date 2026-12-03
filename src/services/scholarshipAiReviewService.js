@@ -48,7 +48,8 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       const snapshot = { source, original: Object.fromEntries(FIELDS.map(field => [field, row[field] ?? null])) };
       const inserted = await connection.query(
         `INSERT INTO scholarship_ai_reviews (scholarship_id, requested_by, source_hash, source_snapshot, model)
-         VALUES ($1, $2, $3, $4::jsonb, $5) ON CONFLICT DO NOTHING RETURNING ${REVIEW_COLUMNS}`,
+         SELECT id, $2, $3, $4::jsonb, $5 FROM scholarships WHERE id=$1 AND status='pending' FOR KEY SHARE
+         ON CONFLICT DO NOTHING RETURNING ${REVIEW_COLUMNS}`,
         [id, adminId, hash, JSON.stringify(snapshot), cfg.model],
       );
       if (inserted.rows.length) { reviews.push(inserted.rows[0]); activeCount++; }
@@ -62,7 +63,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
 
   async function enqueueFiltered({ filters = {}, limit = 200, adminId }) {
     const allowed = ['search', 'status', 'continent', 'country', 'type', 'study_level',
-      'deadline_from', 'deadline_to', 'major', 'source_name', 'ai_filter', 'sort'];
+      'deadline_from', 'deadline_to', 'major', 'source_name', 'ai_filter', 'sort', 'availability'];
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500 ||
         !filters || typeof filters !== 'object' || Array.isArray(filters) ||
         Object.entries(filters).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string') ||

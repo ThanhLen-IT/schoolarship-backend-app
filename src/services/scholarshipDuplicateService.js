@@ -15,6 +15,10 @@ async function findDuplicates(db, { officialUrl, cycle, id = null }) {
 }
 
 async function duplicateError(db, error, context = {}) {
+  if (error.code === 'SCHOLARSHIP_OFFICIAL_URL_REQUIRED' || error.constraint === 'scholarship_official_url_required')
+    return Object.assign(new Error('Cần bổ sung link trang thông báo chính thức của học bổng trước khi công khai; không dùng link form hoặc bài tổng hợp.'),
+      {code:'SCHOLARSHIP_OFFICIAL_URL_REQUIRED',publicMessage:'Cần bổ sung link trang thông báo chính thức của học bổng trước khi công khai; không dùng link form hoặc bài tổng hợp.',status:422});
+  if (error.code === 'INVALID_OFFICIAL_URL') return Object.assign(error,{publicMessage:error.message,status:400});
   const exact = error.code === '23505' && error.constraint === 'uq_scholarships_official_cycle';
   const review = error.constraint === 'scholarship_duplicate_review_required';
   if (!exact && !review) return null;
@@ -37,7 +41,7 @@ async function duplicateError(db, error, context = {}) {
 async function respondDuplicate(res, db, error, context) {
   const failure = await duplicateError(db, error, context);
   if (!failure) return false;
-  res.status(409).json({ success: false, code: failure.code, message: failure.publicMessage, duplicates: failure.duplicates });
+  res.status(failure.status || 409).json({ success: false, code: failure.code, message: failure.publicMessage, duplicates: failure.duplicates });
   return true;
 }
 

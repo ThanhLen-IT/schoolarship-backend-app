@@ -191,9 +191,9 @@ async function crawlScholarships(config) {
         const result = await pool.query(
           `INSERT INTO scholarships (
                         title, source_url, country, continent, status, source_name, deadline,
-                        study_levels, original_content_html, content_html
+                        study_levels, original_content_html, content_html, ingestion_origin
                      )
-                     VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9)
+                     VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, 'crawler')
                      ON CONFLICT (source_url) DO NOTHING
                      RETURNING id`,
           [

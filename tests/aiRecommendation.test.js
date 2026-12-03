@@ -68,7 +68,7 @@ test('recommendation API validates inputs and uses real published/date filters',
   process.env.JWT_SECRET='recommendation-test';process.env.SCHOLARSHIP_AI_ENABLED='false';
   const user=(await db.query("INSERT INTO users(email,password_hash,full_name,major,skills) VALUES('recommend@test.local','hash','Name','Networks',ARRAY['Java']) RETURNING id")).rows[0].id;
   for(const [title,status,deadline,levels] of [['Valid','published','2099-01-01',['bachelor']],['Expired','published','2000-01-01',['bachelor']],['Doctoral','published','2099-01-01',['doctoral']],['Private','pending','2099-01-01',['bachelor']]])
-    await db.query("INSERT INTO scholarships(title,organization,country,type,status,deadline,study_levels) VALUES($1,'School','Japan','Full',$2,$3,$4)",[title,status,deadline,levels]);
+    await db.query("INSERT INTO scholarships(title,organization,country,type,status,deadline,study_levels,official_url) VALUES($1::text,'School','Japan','Full',$2,$3,$4,'https://school.test/program/' || $1)",[title,status,deadline,levels]);
   const express=require('express'),jwt=require('jsonwebtoken');
   const app=express();app.use(express.json());app.use('/api/ai',require('../src/routes/aiRoutes'));
   const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));

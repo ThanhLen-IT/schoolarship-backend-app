@@ -104,6 +104,7 @@ test('UIT shares PostgreSQL persistence: pending, original/safe HTML, idempotenc
   t.after(() => db.close());
   await db.exec(await fs.readFile(path.join(__dirname, 'fixtures/database-v1-schema.sql'), 'utf8'));
   await db.exec(await fs.readFile(path.join(__dirname, '../migrations/20261111_crawler_status_width.sql'), 'utf8'));
+  await db.exec(await fs.readFile(path.join(__dirname, '../migrations/20261203_scholarship_cleanup.sql'), 'utf8'));
   await db.exec('SET search_path TO public');
   const keys = ['../src/config/db', '../src/services/uitForumCrawler', '../src/services/crawlerService'].map(require.resolve);
   const previous = keys.map(key => require.cache[key]);
@@ -126,6 +127,7 @@ test('UIT shares PostgreSQL persistence: pending, original/safe HTML, idempotenc
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, 'pending');
   assert.equal(rows[0].source_name, 'UIT Forum');
+  assert.equal(rows[0].ingestion_origin, 'crawler');
   assert.deepEqual(rows[0].study_levels, ['unknown']);
   assert.equal(rows[0].country, null);
   assert.match(rows[0].original_content_html, /<script/);

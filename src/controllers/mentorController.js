@@ -229,7 +229,7 @@ exports.getMentorDetail = async (req, res) => {
     const result = await pool.query(
       `SELECT u.id,u.full_name,u.username,u.avatar_url,u.bio,u.skills,
             u.university,u.major,u.role,u.is_mentor,u.xp_points,u.streak_count,mv.scholarship_id,mv.hourly_rate,mv.calendly_link,mv.qr_payment_url,
-            s.title AS scholarship_name ${scopedFrom}
+            s.title AS scholarship_name,s.deadline,s.status AS scholarship_status ${scopedFrom}
             WHERE u.id=$1 AND u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE
               AND ($2::integer IS NULL OR s.status='published')`,
       [mentorId, scholarshipId],
@@ -258,7 +258,7 @@ exports.getMentorDetail = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        mentor: { ...result.rows[0], ...aggregate.rows[0] },
+        mentor: { ...result.rows[0], ...aggregate.rows[0], ...require('../utils/scholarshipLifecycle').lifecycle({...result.rows[0], status:result.rows[0].scholarship_status}) },
         reviews: reviews.rows,
       },
     });

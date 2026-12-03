@@ -1,3 +1,4 @@
+const { availabilityCondition } = require('./scholarshipLifecycle');
 const ALLOWED_STATUSES = ["pending", "published", "rejected", "archived"];
 
 const ALLOWED_STUDY_LEVELS = [
@@ -61,6 +62,10 @@ function buildFilters(queryParams, publicOnly = false) {
 
     addCondition("status = ?", status);
   }
+
+  const availability = queryParams.availability || (publicOnly ? 'active' : 'all');
+  const deadlineFilter = availabilityCondition(availability);
+  if (deadlineFilter) conditions.push(deadlineFilter);
 
   // Tìm kiếm theo tên học bổng hoặc tổ chức
   const search = normalizeText(queryParams.search);

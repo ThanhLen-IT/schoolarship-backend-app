@@ -4,7 +4,7 @@ const authController = require('../controllers/authController');
 const { rateLimitAuth } = require('../middlewares/authRateLimit');
 const { verifyToken } = require('../middlewares/authMiddleware');
 
-router.post('/register', authController.register);
+router.post('/register', rateLimitAuth('register', 10), authController.register);
 router.post('/login', rateLimitAuth('login', 30), authController.login);
 router.post('/forgot-password', rateLimitAuth('forgot', 10), authController.forgotPassword);
 router.post('/admin/forgot-password', rateLimitAuth('forgot', 10), (req, res, next) => { req.passwordResetAudience = 'admin'; next(); }, authController.forgotPassword);

@@ -61,9 +61,9 @@ async function main() {
     const hash = await bcrypt.hash(password, 12);
     const scholarship = await client.query(
       'INSERT INTO scholarships ' +
-      '(title, organization, country, continent, type, study_levels, deadline, status, source_url) ' +
+      '(title, organization, country, continent, type, study_levels, deadline, status, source_url, official_url) ' +
       "VALUES ('DEMO ONLY - Midterm Scholarship 2026', 'Demo University', " +
-      "'Japan', 'Asia', 'full', ARRAY['master']::text[], '2027-03-31', 'published', $1) " +
+      "'Japan', 'Asia', 'full', ARRAY['master']::text[], '2027-03-31', 'published', $1, 'https://demo.global-success.invalid/midterm') " +
       'RETURNING id',
       [sourceUrl]
     );

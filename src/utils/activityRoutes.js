@@ -1,6 +1,8 @@
 // Static names keep user input (URLs, queries and search text) out of the journal.
 // Add an entry here when adding a route that needs a specific activity name.
 const routes = [
+  ['POST','/api/admin/scholarships/cleanup/preview','admin.scholarship.cleanup.preview'],
+  ['POST','/api/admin/scholarships/cleanup/execute','admin.scholarship.cleanup.execute'],
   ['POST','/api/mentoring/applications/:id/outcome-submissions','mentoring.outcome.submit'],
   ['GET','/api/mentoring/outcome-submissions/:id/evidence','mentoring.outcome.evidence'],
   ['GET','/api/admin/mentoring/outcome-submissions','admin.mentoring.outcome.list'],

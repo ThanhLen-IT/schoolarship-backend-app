@@ -936,4 +936,41 @@ CREATE UNIQUE INDEX IF NOT EXISTS mentoring_outcome_one_pending
 CREATE INDEX IF NOT EXISTS mentoring_outcome_queue
   ON public.mentoring_outcome_submissions(status,id DESC);
 
+-- Migration: 20261203_scholarship_cleanup.sql
+
+-- Old records lack reliable provenance. Keep them out of automatic bulk deletion.
+ALTER TABLE public.scholarships ADD COLUMN IF NOT EXISTS ingestion_origin text NOT NULL DEFAULT 'legacy'
+  CHECK (ingestion_origin IN ('legacy','manual','crawler'));
+ALTER TABLE public.scholarships ALTER COLUMN ingestion_origin SET DEFAULT 'manual';
+CREATE INDEX IF NOT EXISTS scholarship_pending_crawler_cleanup
+  ON public.scholarships(source_name,id) WHERE status='pending' AND ingestion_origin='crawler';
+CREATE TABLE IF NOT EXISTS public.scholarship_cleanup_previews (
+  id uuid PRIMARY KEY,
+  requested_by integer NOT NULL REFERENCES public.users(id),
+  source_name text,
+  candidate_ids integer[] NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT NOW(),
+  expires_at timestamptz NOT NULL DEFAULT NOW() + INTERVAL '10 minutes',
+  executed_at timestamptz,
+  result jsonb
+);
+
+-- Migration: 20261203_publication_official_url.sql
+
+-- Preserve historical rows without guessing links or deleting data. Enforce the
+-- requirement on all new publication/link writes, including direct SQL writes.
+CREATE OR REPLACE FUNCTION public.require_published_official_url() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status='published' AND public.scholarship_url_key(NEW.official_url) IS NULL THEN
+    RAISE EXCEPTION 'Published scholarships require an official information URL'
+      USING ERRCODE='23514', CONSTRAINT='scholarship_official_url_required';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS scholarship_publication_url_required ON public.scholarships;
+CREATE TRIGGER scholarship_publication_url_required
+  BEFORE INSERT OR UPDATE OF status,official_url ON public.scholarships
+  FOR EACH ROW EXECUTE FUNCTION public.require_published_official_url();
+
 COMMIT;

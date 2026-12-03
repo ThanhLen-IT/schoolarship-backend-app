@@ -74,7 +74,7 @@ test(
       sch.push(
         (
           await db.query(
-            `INSERT INTO scholarships(title,organization,country,type,status,study_levels) VALUES($1,'School','VN','full','published',ARRAY['master']) RETURNING id`,
+            `INSERT INTO scholarships(title,organization,country,type,status,study_levels,official_url) VALUES($1::text,'School','VN','full','published',ARRAY['master'],'https://school.test/scholarships/' || $1) RETURNING id`,
             [title],
           )
         ).rows[0].id,
