@@ -60,6 +60,8 @@ require the existing Bearer JWT middleware (current active account checked in DB
 | POST `/api/users/avatar` | Multipart `avatar`, JPEG/PNG/WebP <=5MB; decoded, EXIF-rotated, resized/re-encoded to WebP; returns `data.avatar_url` and updates profile immediately |
 | GET `/media/avatars/:file` | Public UUID avatar only; no arbitrary paths or evidence files |
 | POST `/api/mentoring/applications/with-cv` | Multipart `mentor_id,scholarship_id,introduction,cv` (PDF <=5MB); same mentor/duplicate validation as JSON application route |
+| GET `/api/mentoring/applications/mine` | Own applications, optional page/limit/status/viewer_role/scholarship_id/search; default 100 rows, full filtered total and hasMore |
+| GET `/api/mentoring/applications/:id` | Participant only; same projection as list, latest outcome/review, no private file paths |
 | GET `/api/mentoring/applications/:id/cv` | Only that application's mentee/mentor; private PDF, or redirect for legacy external CV URL |
 | GET `/api/chat/conversations` | Own active contacts, latest message and unread count; paginated |
 | POST `/api/chat/conversations` | `{participant_id}`; requires an accepted/in-progress/completed mentoring relationship; returns existing or new pair conversation |
@@ -74,6 +76,8 @@ require the existing Bearer JWT middleware (current active account checked in DB
 | GET `/api/admin/support/tickets` | Admin only, paginated support inbox. Optional `status=open` or `status=resolved` |
 | PATCH `/api/admin/support/tickets/:id/reply` | Admin only `{response}`; resolve ticket and notify its owner atomically. Retrying the same response leaves the existing notification intact |
 | DELETE `/api/users/me` | `{current_password}`; re-authentication and account closure below |
+
+See [MENTORING_APPLICATION_READ.md](MENTORING_APPLICATION_READ.md) for read API filters, pagination and authorization.
 
 Mentoring list responses now include `viewer_role`, mentor/mentee IDs/names and
 introduction. The Android client can call existing progress, response-request and

@@ -3,6 +3,7 @@ const { buildFilters, getSortQuery } = require('../utils/scholarshipQuery');
 const { FIELDS, aiError, buildSource, sourceHash, processAiOutput } = require('../utils/scholarshipAiOutput');
 const { getAiConfig, generateReview } = require('./scholarshipAiProvider');
 const { duplicateError } = require('./scholarshipDuplicateService');
+const { resolveCountry } = require('../utils/scholarshipClassification');
 
 const REVIEW_COLUMNS = 'id, scholarship_id, status, result, error_code, provider, model, created_at, finished_at, applied_fields, source_hash';
 
@@ -181,6 +182,39 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
       const changes = fields.map(field => review.result?.proposals?.find(p => p.field === field && p.applicable && p.changed));
       if (changes.some(p => !p || !FIELDS.includes(p.field))) {
         throw aiError('AI_FIELD_BLOCKED', 'Chỉ được áp dụng các đề xuất hợp lệ, có thay đổi và có dẫn chứng.');
+      }
+      const countryChanged = changes.some((p) => p.field === 'country');
+      const companion = review.result?.proposals?.find(
+        (p) =>
+          p.field === 'continent' &&
+          p.depends_on?.country_code &&
+          p.applicable &&
+          p.changed,
+      );
+      if (
+        countryChanged &&
+        companion &&
+        !changes.some((p) => p.field === 'continent')
+      ) {
+        throw aiError(
+          'AI_FIELD_DEPENDENCY',
+          'Chọn cả đề xuất Châu lục tương ứng khi thay đổi Quốc gia đến học.',
+        );
+      }
+      const linkedContinent = changes.find(
+        (p) => p.field === 'continent' && p.depends_on?.country_code,
+      );
+      const finalCountry =
+        changes.find((p) => p.field === 'country')?.value ?? row.country;
+      if (
+        linkedContinent &&
+        resolveCountry(finalCountry)?.code !==
+          linkedContinent.depends_on.country_code
+      ) {
+        throw aiError(
+          'AI_FIELD_DEPENDENCY',
+          'Chọn cả đề xuất Quốc gia đến học tương ứng khi áp dụng Châu lục suy ra.',
+        );
       }
       duplicateContext = { id: scholarshipId,
         officialUrl: changes.find(p => p.field === 'official_url')?.value ?? row.official_url,

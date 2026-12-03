@@ -5,6 +5,7 @@ const controller = require('../controllers/mentoringProgressController');
 
 router.use(verifyToken);
 router.get('/applications/mine', controller.getMyApplications);
+router.get('/applications/:id', controller.getApplicationById);
 router.post('/applications', controller.createApplication);
 const files = require('../controllers/mobileFilesController');
 const { uploadEvidence } = require('../middlewares/uploadMiddleware');

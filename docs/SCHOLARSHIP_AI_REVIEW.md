@@ -3,9 +3,11 @@
 Chức năng bổ sung vào luồng crawler → bản nháp → admin duyệt → Android.
 Không cần thay đổi Android: các trường đã được admin áp dụng và duyệt đi qua API học bổng hiện có.
 
+Quy tắc kiểm tra loại tài trợ, suy châu lục có dẫn chứng và xử lý kết quả AI cũ: [AI_FUNDING_CONTINENT.md](AI_FUNDING_CONTINENT.md).
+
 ## Bật trên backend
 
-1. Lấy code của nhánh `feat/ai-scholarship-review`, cài dependency bằng `npm ci` nếu cần.
+1. Lấy code `main` sau khi PR backend cần dùng đã được merge, cài dependency bằng `npm ci` nếu cần.
 2. Chạy `npm run migrate:mobile` bằng DB user có quyền tạo bảng/index. Migration AI thêm bảng, không xóa dữ liệu học bổng.
 3. Thêm vào `.env` trên máy chủ, không đưa API key vào Git hoặc webadmin:
 
@@ -19,7 +21,7 @@ Không cần thay đổi Android: các trường đã được admin áp dụng 
    Tên model không chứa tiền tố `models/`. API thực tế dùng REST, không thêm SDK/dependency.
 
 4. Khởi động lại backend. Với service hiện tại: `sudo systemctl restart scholarship-api`.
-5. Cập nhật và build webadmin cùng nhánh: `npm ci`, `npm run build`.
+5. Khi cài lần đầu, dùng webadmin đã tích hợp chức năng AI và build bằng `npm ci`, `npm run build`. Bản bổ sung loại tài trợ/châu lục chỉ cần cập nhật backend; không yêu cầu thay giao diện.
 6. Vào **Quản lý học bổng**, lọc **Chờ duyệt**. Chọn phân tích các bài trên trang hoặc mở **Xem / sửa → Phân tích bằng AI**.
 
 Bộ lọc **Kiểm duyệt AI → Có vấn đề cần kiểm tra** tìm trên toàn bộ dữ liệu đã phân tích, giúp admin tập trung vào các ngoại lệ.

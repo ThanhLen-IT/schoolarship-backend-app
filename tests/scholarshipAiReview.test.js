@@ -109,16 +109,24 @@ test('AI review: real HTTP, durable PostgreSQL queue and selected-field apply', 
   await t.test('apply only selected validated fields, preserve original and pending state, record admin', async () => {
     const invalid = await api(`/${first}/ai-review/apply`, { method: 'POST', body: { review_id: reviewId, fields: ['status'] } });
     assert.equal(invalid.status, 400);
-    const response = await api(`/${first}/ai-review/apply`, { method: 'POST', body: { review_id: reviewId, fields: ['country', 'study_levels'] } });
+    for (const fields of [['continent'],['country']]) {
+      const blocked = await api(`/${first}/ai-review/apply`, { method:'POST',body:{review_id:reviewId,fields} });
+      assert.equal(blocked.status,400);
+      assert.match(blocked.body.message,/Châu lục|Quốc gia/);
+    }
+    assert.equal((await db.query('SELECT country FROM scholarships WHERE id=$1',[first])).rows[0].country,'Canada');
+    const response = await api(`/${first}/ai-review/apply`, { method: 'POST', body: { review_id: reviewId, fields: ['country','continent','type','study_levels'] } });
     assert.equal(response.status, 200);
     assert.equal(response.body.data.country, 'Australia');
+    assert.equal(response.body.data.continent, 'Oceania');
+    assert.equal(response.body.data.type, 'tuition');
     assert.equal(response.body.data.status, 'pending');
     assert.equal(response.body.data.original_content_html, html);
     const originalDate = (await db.query('SELECT deadline::text AS value FROM scholarships WHERE id=$1', [first])).rows[0].value;
     assert.equal(originalDate, '2027-05-30');
     const stored = (await db.query('SELECT * FROM scholarship_ai_reviews WHERE id=$1', [reviewId])).rows[0];
     assert.equal(stored.applied_by, admin);
-    assert.deepEqual(stored.applied_fields, ['country', 'study_levels']);
+    assert.deepEqual(stored.applied_fields, ['country','continent','type','study_levels']);
     assert.equal((await api(`/${first}/ai-review/apply`, { method: 'POST', body: { review_id: reviewId, fields: ['deadline'] } })).status, 409);
   });
   await t.test('changes during or after analysis invalidate results and prevent overwrites', async () => {

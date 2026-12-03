@@ -79,8 +79,8 @@ test('admin account, password sessions, stale reviews, batch progress and statis
    assert.equal((await ai.batches(admin))[0].failed,1);
    const retried=await ai.enqueueFiltered({filters:{ai_filter:'failed',source_name:'YBOX'},adminId:admin,limit:200});
    await ai.runNext();
-   const applied=await ai.apply({scholarshipId:id,reviewId:retried.reviews[0].id,fields:['country'],adminId:admin});
-   assert.equal(applied.country,'Australia');
+   const applied=await ai.apply({scholarshipId:id,reviewId:retried.reviews[0].id,fields:['country','continent'],adminId:admin});
+   assert.equal(applied.country,'Australia');assert.equal(applied.continent,'Oceania');
    assert.equal((await db.query('SELECT status FROM scholarship_ai_reviews WHERE id=$1',[retried.reviews[0].id])).rows[0].status,'applied');
  });
  await t.test('migration backfills legacy stale hashes and is safe to run again',async()=>{
