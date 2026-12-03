@@ -79,6 +79,12 @@ test('registration stores normalized username and blocks short passwords', async
   }, bad);
   assert.equal(bad.statusCode, 400);
   assert.equal(calls.length, 1);
+  for (const username of [undefined, null, '', 'bad name']) {
+    const missing = makeResponse();
+    await auth.register({body:{email:'new@example.test',password:'ValidPassword123',full_name:'New',...(username === undefined ? {} : {username})}},missing);
+    assert.equal(missing.statusCode,400);
+  }
+  assert.equal(calls.length,1);
 });
 
 test('username login still supports the original email login', async () => {

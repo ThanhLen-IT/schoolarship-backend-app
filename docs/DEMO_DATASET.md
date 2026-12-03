@@ -74,11 +74,12 @@ qua API này, nên chọn mật khẩu demo riêng đủ mạnh và chỉ chia s
 
    ```bash
    read -rp 'Email admin: ' ADMIN_EMAIL
+   read -rp 'Username admin (vi du @len123): ' ADMIN_USERNAME
    read -rsp 'Mat khau admin (12-72 byte): ' ADMIN_PASSWORD
    printf '\n'
-   export ADMIN_EMAIL ADMIN_PASSWORD
+   export ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
    npm run create:admin
-   unset ADMIN_EMAIL ADMIN_PASSWORD
+   unset ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
    ```
 
    Không cần đặt các biến ADMIN_* vào `.env`. Tên mặc định là Global Success
@@ -212,3 +213,7 @@ từ một trang HTTPS. Không cần mở PostgreSQL ra Internet.
 7. Kiểm tra quyền: tài khoản student không truy cập được API admin; tài khoản
    inactive không đăng nhập được. Dùng tài khoản email thật riêng để thử gửi mail,
    không dùng email `.invalid` của dataset.
+
+## Username khi tạo admin
+
+`create:admin` và `init:fresh` yêu cầu ADMIN_USERNAME (3–30 ký tự chữ/số/gạch dưới, có thể nhập @). Admin mới được lưu username ngay khi tạo. Nếu admin cũ chưa có username, nhập đúng mật khẩu hiện tại để bổ sung; giữ nguyên password_hash, vai trò và trạng thái. Script không đổi username đã có; dùng Tài khoản của tôi để đổi. Username bị chiếm hoặc email thuộc tài khoản không phải admin/đã khóa được từ chối. Không cần migration hay tạo lại DB.

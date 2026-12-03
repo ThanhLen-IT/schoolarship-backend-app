@@ -15,7 +15,7 @@ function targetDatabase(args) {
 
 async function initializeFreshDatabase(client, { database, fields }) {
   // Validate credentials before any schema writes, even when used outside the CLI.
-  const validated = adminFields({ ADMIN_EMAIL: fields.email, ADMIN_PASSWORD: fields.password, ADMIN_NAME: fields.fullName });
+  const validated = adminFields({ ADMIN_EMAIL: fields.email, ADMIN_PASSWORD: fields.password, ADMIN_NAME: fields.fullName, ADMIN_USERNAME: fields.username });
   await client.query('BEGIN');
   try {
     const actual = (await client.query('SELECT current_database() AS name')).rows[0].name;
@@ -40,7 +40,7 @@ async function initializeFreshDatabase(client, { database, fields }) {
       if (count !== (tablename === 'users' ? 1 : 0)) throw new Error('DB mới không đúng trạng thái: chỉ có một admin, các bảng khác trống.');
     }
     await client.query('COMMIT');
-    return { database, adminEmail: admin.user.email, tables: tables.length };
+    return { database, adminEmail: admin.user.email, adminUsername: admin.user.username, tables: tables.length };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     throw error;
@@ -58,6 +58,7 @@ async function main() {
     const result = await initializeFreshDatabase(client, { database, fields });
     console.log('Đã khởi tạo DB mới: ' + result.database);
     console.log('Admin: ' + result.adminEmail);
+    console.log('Username: @' + result.adminUsername);
     console.log(result.tables + ' bảng; chỉ có 1 admin, tất cả dữ liệu nghiệp vụ trống.');
     console.log('Đổi DB_NAME trong .env và JWT_SECRET mới khi sẵn sàng chuyển backend.');
   } finally { await client.end().catch(() => {}); }

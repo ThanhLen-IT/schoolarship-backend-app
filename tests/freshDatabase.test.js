@@ -9,7 +9,7 @@ const { targetDatabase, initializeFreshDatabase } = require('../scripts/init-fre
 const { applyMigrations } = require('../scripts/lib/migrations');
 const { buildSchema } = require('../scripts/export-schema');
 
-const fields = { email: 'admin@fresh.test', fullName: 'Fresh Admin', password: 'StrongFreshPassword123!' };
+const fields = { email: 'admin@fresh.test', fullName: 'Fresh Admin', username: 'fresh_admin', password: 'StrongFreshPassword123!' };
 function clientFor(db, before = () => {}) {
   return { async query(sql, params) {
     await before(sql, params);
@@ -54,6 +54,7 @@ test('fresh initialization creates only one hashed admin, all business tables em
   const users = (await db.query('SELECT * FROM public.users')).rows;
   assert.equal(users.length, 1);
   assert.equal(users[0].role, 'admin');
+  assert.equal(users[0].username, fields.username);
   assert.notEqual(users[0].password_hash, fields.password);
   assert.equal(await bcrypt.compare(fields.password, users[0].password_hash), true);
   const cols = (await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='scholarships'")).rows.map(r => r.column_name);
