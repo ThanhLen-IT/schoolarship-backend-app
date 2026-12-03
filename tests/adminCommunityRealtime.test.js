@@ -131,6 +131,10 @@ test(
         assert.equal(r.status, 200);
         assert.equal(r.body.total, 1);
         assert.equal(r.body.data[0].id, subject);
+        assert.equal(
+          (await api('/api/admin/users?search=%40subject123')).body.data[0].id,
+          subject,
+        );
         for (const field of [
           'password_hash',
           'reset_password_token',

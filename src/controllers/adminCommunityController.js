@@ -17,7 +17,14 @@ function paging(q) {
 function search(value = '') {
   if (typeof value !== 'string' || value.length > 150)
     fail(400, 'Từ khóa không hợp lệ.');
-  return '%' + value.trim().replace(/[\\%_]/g, '\\$&') + '%';
+  return (
+    '%' +
+    value
+      .trim()
+      .replace(/^@/, '')
+      .replace(/[\\%_]/g, '\\$&') +
+    '%'
+  );
 }
 function reason(body) {
   if (
