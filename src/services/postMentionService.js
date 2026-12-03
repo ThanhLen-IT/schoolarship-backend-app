@@ -19,7 +19,7 @@ function extractMentions(title, content) {
   return mentions;
 }
 
-async function saveMentions(client, post, mentions, authorId) {
+async function saveMentions(client, post, mentions, authorId, notify = true) {
   if (!mentions.length) return [];
   const users = await client.query(
     'SELECT id, username FROM users WHERE is_active = TRUE AND username = ANY($1::text[])',
@@ -34,7 +34,7 @@ async function saveMentions(client, post, mentions, authorId) {
       'INSERT INTO post_mentions(post_id,user_id,username,field,start_index,end_index) VALUES($1,$2,$3,$4,$5,$6)',
       [post.id, userId, mention.username, mention.field, mention.start_index, mention.end_index]);
     saved.push({ ...mention, user_id: userId });
-    if (Number(userId) !== Number(authorId) && !notified.has(userId)) {
+    if (notify && Number(userId) !== Number(authorId) && !notified.has(userId)) {
       await client.query(
         'INSERT INTO notifications(user_id,title,content,type,reference_id) VALUES($1,$2,$3,$4,$5)',
         [userId, 'Bạn được nhắc tên trong bài viết', 'Mở bài viết để xem nội dung.', 'post_mention', post.id]);

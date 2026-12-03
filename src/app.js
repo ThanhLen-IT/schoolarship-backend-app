@@ -39,7 +39,7 @@ const adminMentorRoutes = require("./routes/adminMentorRoutes");
 const postRoutes = require("./routes/postRoutes");
 const mentoringRoutes = require("./routes/mentoringRoutes");
 const adminMentoringRoutes = require("./routes/adminMentoringRoutes");
-const aiRoutes = require("./routes/aiRoutes");
+
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -51,7 +51,7 @@ app.use("/api/admin/mentors", adminMentorRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/mentoring", mentoringRoutes);
 app.use("/api/admin/mentoring", adminMentoringRoutes);
-app.use("/api/ai", aiRoutes);
+app.use("/api/admin", require("./routes/adminCommunityRoutes"));
 
 app.get('/api/admin/statistics', verifyToken, authorizeRoles('admin'),
     require('./controllers/adminStatisticsController').getStatistics);
@@ -116,6 +116,11 @@ app.use(errorHandler);
 
 const server = http.createServer(app);
 initSocket(server);
+const notificationDelivery = require('./services/notificationDeliveryService').createNotificationDelivery({
+    db: pool, publish: require('./services/socketService').publishNotification,
+    onError: error => console.error('Không thể chuyển thông báo realtime:', error.code || error.name)
+});
+notificationDelivery.start();
 
 const PORT = process.env.PORT || 5000;
 require('./controllers/scholarshipAiController').startWorker();
