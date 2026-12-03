@@ -1,4 +1,4 @@
-# Socket.IO, gợi ý học bổng và ranking
+# Socket.IO và ranking
 
 Nhánh AI-03 đã tích hợp backend của PR #23, giữ AI kiểm duyệt, giám sát và schema mới. Có thể merge #23 trước rồi #22. Cả hai đều giữ nguyên dữ liệu DB; chạy backup và migrate:mobile trước khi bật backend mới.
 
@@ -18,17 +18,7 @@ new_message được gửi đến các thiết bị đăng nhập hợp lệ c�
 Nếu Nginx proxy Socket.IO, location tương ứng cần proxy_http_version 1.1, proxy_set_header Upgrade $http_upgrade và proxy_set_header Connection "upgrade". REST chat vẫn được hỗ trợ.
 
 ## Gợi ý cho sinh viên
-GET/POST /api/ai/recommend-scholarships yêu cầu JWT, giới hạn chung 20 request/15 phút/người. Chấp nhận limit 1–10, study_level, major, skills, target_country, gpa (0–10). Email, tên và dữ liệu xác thực không gửi tới Gemini.
-
-Dùng cùng GEMINI_MODEL, GEMINI_API_KEY, SCHOLARSHIP_AI_ENABLED với cấu hình backend. API key nằm trong header, không nằm trong URL. Kết quả hợp lệ được cache tối đa 5 phút theo tài khoản/hồ sơ/candidate/model; cache tối đa 200 mục.
-
-Lọc bài published, hạn nộp theo ngày Việt Nam và bậc học study_levels. Lấy tối đa 200 bài mới nhất, chọn 50 candidate liên quan nhất cho AI; không đưa ID ngoài candidate hoặc lặp vào đầu ra. Chưa rõ hạn/bậc học phải ghi chú. GPA, quốc tịch và các điều kiện khác vẫn cần đối chiếu trang chính thức; match_score đo mức liên quan, không phải xác suất đậu.
-
-Response engine phản ánh nguồn thực tế:
-- gemini-ai: model đã cấu hình trả đầu ra hợp lệ.
-- smart-matching: AI tắt/chưa cấu hình/lỗi/đầu ra sai hoặc không có candidate; xem fallback_reason. Thuật toán dự phòng không khẳng định bài còn mở hoặc đủ điều kiện khi chưa có bằng chứng.
-
-Không cần thêm cột GPA/bậc học vào users để gọi: client có thể gửi thông tin hiện tại theo request.
+Đã bỏ chức năng/API gợi ý học bổng cho sinh viên theo quyết định phạm vi. AI hỗ trợ admin kiểm duyệt học bổng vẫn hoạt động. Xem `docs/MOBILE_ADMIN_REALTIME.md` cho thay đổi hiện tại.
 
 ## Ranking
 Giới hạn toàn bộ bảng theo học bổng ở top 8 trước phân trang. Mentor thiếu dữ liệu có rank/hidden_rank null, is_top_8 false; không có huy hiệu top 100. XP chỉ là ranking_score × 10; delta_xp null khi không thể suy ra việc vượt hạng bằng XP (khác độ tin cậy/thiếu dữ liệu/vượt trần).

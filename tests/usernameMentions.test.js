@@ -22,7 +22,7 @@ test('username changes, discovery and mentions over real HTTP/PostgreSQL', { tim
   await db.exec(await fs.readFile(path.join(__dirname, 'fixtures/database-v1-schema.sql'), 'utf8'));
   await db.exec('SET search_path TO public');
   for (const name of ['20261110_midterm_mentor_ranking.sql', '20261111_mobile_completion.sql',
-    '20261201_post_mentions.sql', '20261201_post_mentions.sql']) {
+    '20261201_post_mentions.sql', '20261201_post_mentions.sql', '20261203_admin_community_realtime.sql']) {
     await db.exec(await fs.readFile(path.join(__dirname, '../migrations', name), 'utf8'));
   }
   const pool = { query: (sql, params) => db.query(sql, params),
@@ -63,7 +63,7 @@ test('username changes, discovery and mentions over real HTTP/PostgreSQL', { tim
     assert.equal((await api('/api/users/by-username/%40LEN123')).body.data.id, target);
   });
   let postId;
-  await t.test('post creation binds mentions and sends one notification per target, excluding self/unknown/inactive', async () => {
+  await t.test('pending post binds mentions without sending premature notifications', async () => {
     const r = await api('/api/posts', { method: 'POST', body: {
       title: 'Cảm ơn @len123', content: '🎓 @LeN123 @author123 @missing123 @hidden123 email x@len123.test'
     } });
@@ -71,7 +71,9 @@ test('username changes, discovery and mentions over real HTTP/PostgreSQL', { tim
     postId = r.body.data.id;
     assert.equal(r.body.data.mentions.length, 3);
     const notices = await db.query("SELECT user_id, reference_id FROM notifications WHERE type='post_mention'");
-    assert.deepEqual(notices.rows, [{ user_id: target, reference_id: postId }]);
+    assert.deepEqual(notices.rows, []);
+    assert.equal((await api('/api/posts/' + postId)).status,404);
+    await db.query("UPDATE posts SET moderation_status='published' WHERE id=$1",[postId]);
     assert.equal((await api('/api/posts/' + postId)).body.data.mentions.length, 3);
     assert.equal((await api('/api/posts')).body.data[0].mentions.length, 3);
   });
@@ -89,13 +91,13 @@ test('username changes, discovery and mentions over real HTTP/PostgreSQL', { tim
     const mentioned = (await api('/api/posts/' + postId)).body.data.mentions.filter(m => m.username === 'len123');
     assert.ok(mentioned.every(m => m.user_id === target));
   });
-  await t.test('mention limit rejects post before insertion, notification failure rolls back post', async () => {
+  await t.test('mention limit rejects post before insertion, mention persistence failure rolls back post', async () => {
     const before = (await db.query('SELECT COUNT(*)::int AS n FROM posts')).rows[0].n;
     const tooMany = await api('/api/posts', { method: 'POST', body: { title: 'Many', content: Array.from({ length: 11 }, (_, i) => '@user_' + i).join(' ') } });
     assert.equal(tooMany.status, 400);
     const originalQuery = pool.connect;
     pool.connect = async () => ({ release() {}, query(sql, params) {
-      if (sql.startsWith('INSERT INTO notifications')) throw new Error('simulated notification failure');
+      if (sql.startsWith('INSERT INTO post_mentions')) throw new Error('simulated notification failure');
       return db.query(sql, params);
     } });
     const failed = await api('/api/posts', { method: 'POST', body: { title: 'Rollback', content: '@newlen123' } });

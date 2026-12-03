@@ -129,12 +129,14 @@ exports.readConversation = async (req, res) => {
 };
 exports.notifications = async (req, res) => {
   const { page, limit, offset } = paging(req.query);
+  if (req.query.unread !== undefined && !['true','false'].includes(req.query.unread)) reject(400,'Bộ lọc thông báo không hợp lệ.');
+  const filter = req.query.unread === 'true' ? ' AND NOT is_read' : '';
   const counts = await pool.query(
-    "SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE NOT is_read)::int AS unread_count FROM notifications WHERE user_id=$1",
+    "SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE NOT is_read)::int AS unread_count FROM notifications WHERE user_id=$1" + filter,
     [req.user.id],
   );
   const result = await pool.query(
-    "SELECT id,title,content,type,reference_id,is_read,created_at FROM notifications WHERE user_id=$1 ORDER BY id DESC LIMIT $2 OFFSET $3",
+    "SELECT id,title,content,type,reference_id,is_read,created_at FROM notifications WHERE user_id=$1" + filter + " ORDER BY id DESC LIMIT $2 OFFSET $3",
     [req.user.id, limit, offset],
   );
   res.json({
@@ -214,7 +216,7 @@ exports.closeAccount = async (req, res) => {
     )
       reject(403, "Mật khẩu xác nhận không đúng.");
     await client.query(
-      `UPDATE users SET is_active=FALSE,is_mentor=FALSE,role='user',email=$2,full_name='Tài khoản đã đóng',
+      `UPDATE users SET is_active=FALSE,closed_at=NOW(),is_mentor=FALSE,role='user',email=$2,full_name='Tài khoản đã đóng',
    username=NULL,password_hash=$3,avatar_url=NULL,bio=NULL,skills=NULL,university=NULL,major=NULL,
    reset_password_token=NULL,reset_password_expires=NULL,updated_at=NOW() WHERE id=$1`,
       [req.user.id, `deleted-${randomUUID()}@deleted.invalid`, replacement],

@@ -4,7 +4,7 @@ const pool = require('../config/db');
 const { saveMessage, getConversation, positiveId } = require('./chatService');
 let ioInstance = null;
 
-async function authenticate(token) {
+async function authenticate(token, db = pool) {
   let decoded;
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
@@ -12,7 +12,7 @@ async function authenticate(token) {
   } catch {
     throw Object.assign(new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'), { status: 401, authentication: true });
   }
-  const result = await pool.query(`SELECT id,is_active,
+  const result = await db.query(`SELECT id,is_active,
     COALESCE((to_jsonb(users)->>'token_version')::int,0) AS token_version FROM users WHERE id=$1`, [decoded.id]);
   const user = result.rows[0];
   if (!user || !user.is_active || Number(decoded.v ?? 0) !== Number(user.token_version))
@@ -20,17 +20,28 @@ async function authenticate(token) {
   return { id: Number(user.id), exp: decoded.exp };
 }
 
-async function authorizedSockets(rooms) {
+async function authorizedSockets(rooms, db = pool) {
   if (!ioInstance) return [];
   const sockets = await ioInstance.in(rooms).fetchSockets();
   const permitted = [];
   for (const socket of sockets) {
-    try { await authenticate(socket.data.token); permitted.push(socket); }
-    catch { socket.disconnect(true); }
+    try { await authenticate(socket.data.token, db); permitted.push(socket); }
+    catch { socket.emit('session_invalid'); socket.disconnect(true); }
   }
   return permitted;
 }
 
+function disconnectUser(id) {
+ if (!ioInstance) return;
+ for (const socket of ioInstance.sockets.sockets.values()) if (Number(socket.data.userId)===Number(id)) {
+  socket.emit('session_invalid');socket.disconnect(true);
+ }
+}
+async function publishNotification(notice, db = pool) {
+ const sockets=await authorizedSockets(`user_${notice.user_id}`, db);
+ const {owner_active,user_id,...data}=notice;
+ for(const socket of sockets) socket.emit('new_notification',data);
+}
 async function publishMessage(result) {
   if (!ioInstance || !result.created) return;
   // Deliver only to the two account rooms, never to an arbitrary conversation room.
@@ -53,14 +64,14 @@ function initSocket(httpServer) {
       socket.data.userId = user.id;
       socket.data.exp = user.exp;
       next();
-    } catch { next(new Error('Không thể xác thực Socket.IO. Vui lòng đăng nhập lại.')); }
+    } catch { const error=new Error('Không thể xác thực Socket.IO. Vui lòng đăng nhập lại.');error.data={code:'SESSION_INVALID'};next(error); }
   });
   ioInstance.on('connection', socket => {
     const userId = socket.data.userId;
     socket.join(`user_${userId}`);
     let expiryTimer;
     if (Number.isFinite(socket.data.exp)) {
-      expiryTimer = setTimeout(() => socket.disconnect(true), Math.min(2147483647, Math.max(0, socket.data.exp * 1000 - Date.now())));
+      expiryTimer = setTimeout(() => { socket.emit('session_invalid'); socket.disconnect(true); }, Math.min(2147483647, Math.max(0, socket.data.exp * 1000 - Date.now())));
       expiryTimer.unref();
     }
     socket.on('disconnect', () => clearTimeout(expiryTimer));
@@ -76,7 +87,7 @@ function initSocket(httpServer) {
           const response = { success: false, status: error.status || 500,
             message: error.status && error.status < 500 ? (error.publicMessage || error.message) : 'Không thể xử lý thao tác chat.' };
           if (ack) ack(response); else socket.emit('operation_error', response);
-          if (error.authentication) socket.disconnect(true);
+          if (error.authentication) { socket.emit('session_invalid'); socket.disconnect(true); }
         }
       };
     }
@@ -103,4 +114,4 @@ function initSocket(httpServer) {
   });
   return ioInstance;
 }
-module.exports = { initSocket, getIO: () => ioInstance, publishMessage };
+module.exports = { initSocket, getIO: () => ioInstance, publishMessage, publishNotification, disconnectUser };

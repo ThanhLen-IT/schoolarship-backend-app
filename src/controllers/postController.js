@@ -30,7 +30,7 @@ function optionalHttpUrl(value) {
 const visiblePostJoin =
   ' FROM posts p JOIN users u ON p.author_id = u.id ' +
   ' LEFT JOIN scholarships s ON p.scholarship_id = s.id ' +
-  ' WHERE u.is_active = TRUE ' +
+  " WHERE u.is_active = TRUE AND p.moderation_status='published' " +
   " AND (p.scholarship_id IS NULL OR s.status = 'published')";
 
 const postFields =
@@ -128,9 +128,9 @@ exports.createPost = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy học bổng đã công khai!' });
     }
     const post = result.rows[0];
-    post.mentions = await saveMentions(client, post, mentions, req.user.id);
+    post.mentions = await saveMentions(client, post, mentions, req.user.id, false);
     await client.query('COMMIT');
-    return res.status(201).json({ success: true, message: 'Đăng bài viết thành công!', data: post });
+    return res.status(201).json({ success: true, message: 'Đã gửi bài viết, đang chờ quản trị viên duyệt.', data: post });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     req.logError?.(err);
@@ -148,7 +148,7 @@ async function withLockedVisiblePost(postId, callback) {
       'SELECT p.id FROM posts p ' +
       'JOIN users u ON p.author_id = u.id ' +
       'LEFT JOIN scholarships s ON p.scholarship_id = s.id ' +
-      'WHERE p.id = $1 AND u.is_active = TRUE ' +
+      "WHERE p.id = $1 AND u.is_active = TRUE AND p.moderation_status='published' " +
       "AND (p.scholarship_id IS NULL OR s.status = 'published') " +
       'FOR UPDATE OF p',
       [postId]
@@ -210,12 +210,12 @@ exports.getComments = async (req, res) => {
     const post = await pool.query('SELECT p.id ' + visiblePostJoin + ' AND p.id = $1', [postId]);
     if (!post.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy bài viết!' });
     const [count, result] = await Promise.all([
-      pool.query('SELECT COUNT(*)::int AS total FROM comments WHERE post_id = $1', [postId]),
+      pool.query('SELECT COUNT(*)::int AS total FROM comments c JOIN users u ON u.id=c.user_id WHERE post_id = $1 AND u.is_active', [postId]),
       pool.query(
         'SELECT c.*, u.full_name AS user_name, u.username AS user_username, ' +
         'u.avatar_url AS user_avatar, u.role AS user_role ' +
         'FROM comments c JOIN users u ON c.user_id = u.id ' +
-        'WHERE c.post_id = $1 ORDER BY c.created_at ASC, c.id ASC ' +
+        'WHERE c.post_id = $1 AND u.is_active ORDER BY c.created_at ASC, c.id ASC ' +
         'LIMIT $2 OFFSET $3',
         [postId, paging.limit, paging.offset]
       )
@@ -273,4 +273,12 @@ exports.addComment = async (req, res) => {
     req.logError?.(err);
     return res.status(500).json({ success: false, message: 'Lỗi máy chủ' });
   }
+};
+
+exports.myPosts = async (req,res) => {
+ const p=pagination(req.query);
+ if(!p) return res.status(400).json({success:false,message:'Phân trang không hợp lệ.'});
+ const count=await pool.query('SELECT COUNT(*)::int AS total FROM posts WHERE author_id=$1',[req.user.id]);
+ const rows=await pool.query('SELECT id,title,content,moderation_status,moderation_reason,created_at FROM posts WHERE author_id=$1 ORDER BY id DESC LIMIT $2 OFFSET $3',[req.user.id,p.limit,p.offset]);
+ res.json({success:true,...p,total:count.rows[0].total,totalPages:Math.ceil(count.rows[0].total/p.limit),data:rows.rows});
 };
