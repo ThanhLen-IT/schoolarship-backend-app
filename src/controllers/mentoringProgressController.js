@@ -114,23 +114,137 @@ exports.createApplication = async (req, res) => {
   }
 };
 
+// Shared projection keeps list/detail fields consistent without exposing file-system paths.
+const applicationFrom = `
+  FROM mentee_applications ma
+  LEFT JOIN scholarships s ON s.id = ma.scholarship_id
+  JOIN users mentor ON mentor.id = ma.mentor_id
+  JOIN users mentee ON mentee.id = ma.mentee_id
+  LEFT JOIN LATERAL (
+    SELECT id, status, outcome, review_note FROM mentoring_outcome_submissions
+    WHERE application_id = ma.id ORDER BY id DESC LIMIT 1
+  ) os ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT id, rating, comment FROM mentor_reviews
+    WHERE application_id = ma.id AND mentee_id = ma.mentee_id AND mentor_id = ma.mentor_id
+    ORDER BY created_at DESC, id DESC LIMIT 1
+  ) review ON TRUE
+`;
+const applicationSelect = `SELECT
+  ma.id, ma.mentee_id, ma.mentor_id, ma.scholarship_id, ma.status,
+  ma.mentoring_started_at, ma.mentoring_completed_at, ma.scholarship_outcome,
+  ma.outcome_verified_at, ma.created_at, ma.introduction,
+  CASE WHEN ma.mentor_id = $1 THEN 'mentor' ELSE 'mentee' END AS viewer_role,
+  ma.cv_file_url IS NOT NULL AND btrim(ma.cv_file_url) <> '' AS has_cv,
+  os.id AS outcome_submission_id, os.status AS outcome_submission_status,
+  os.outcome AS submitted_outcome, os.review_note AS outcome_review_note,
+  s.title AS scholarship_title, s.deadline AS scholarship_deadline,
+  s.status AS scholarship_status,
+  mentor.full_name AS mentor_name, mentor.username AS mentor_username,
+  mentor.avatar_url AS mentor_avatar_url,
+  mentee.full_name AS mentee_name, mentee.username AS mentee_username,
+  mentee.avatar_url AS mentee_avatar_url,
+  review.id AS review_id, review.rating AS review_rating, review.comment AS review_comment
+`;
+
+function readError(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+function queryNumber(value, fallback, maximum = Number.MAX_SAFE_INTEGER) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))
+    throw readError('page, limit và scholarship_id phải là số nguyên dương.');
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n > maximum)
+    throw readError('Giá trị phân trang hoặc bộ lọc vượt giới hạn cho phép.');
+  return n;
+}
+function applicationFilters(query, userId) {
+  // No-parameter callers keep their original 100-row payload; all callers now get pagination metadata.
+  const page = queryNumber(query.page, 1);
+  const limit = queryNumber(query.limit, 100, 100);
+  const offset = (page - 1) * limit;
+  if (!Number.isSafeInteger(offset)) throw readError('Trang yêu cầu vượt giới hạn.');
+  const clauses = ['(ma.mentee_id = $1 OR ma.mentor_id = $1)'];
+  const params = [userId];
+  const add = (sql, value) => {
+    params.push(value);
+    clauses.push(sql.replace('?', '$' + params.length));
+  };
+  if (query.status !== undefined && query.status !== 'all') {
+    if (typeof query.status !== 'string' ||
+        !['pending', 'accepted', 'in_progress', 'completed', 'rejected', 'cancelled'].includes(query.status))
+      throw readError('Trạng thái hồ sơ mentoring không hợp lệ.');
+    add('ma.status = ?', query.status);
+  }
+  if (query.viewer_role !== undefined && query.viewer_role !== 'all') {
+    if (!['mentor', 'mentee'].includes(query.viewer_role))
+      throw readError('viewer_role chỉ nhận mentor, mentee hoặc all.');
+    clauses.push(query.viewer_role === 'mentor' ? 'ma.mentor_id = $1' : 'ma.mentee_id = $1');
+  }
+  if (query.scholarship_id !== undefined)
+    add('ma.scholarship_id = ?', queryNumber(query.scholarship_id, undefined, 2147483647));
+  if (query.search !== undefined) {
+    if (typeof query.search !== 'string' || query.search.length > 200)
+      throw readError('Từ khóa tìm kiếm tối đa 200 ký tự.');
+    const search = query.search.trim().replace(/^@/, '');
+    if (search) {
+      params.push(search.toLowerCase());
+      const p = '$' + params.length;
+      clauses.push(`(strpos(lower(coalesce(s.title,'')), ${p}) > 0
+        OR strpos(lower(mentor.full_name), ${p}) > 0
+        OR strpos(lower(mentee.full_name), ${p}) > 0
+        OR strpos(lower(coalesce(mentor.username,'')), ${p}) > 0
+        OR strpos(lower(coalesce(mentee.username,'')), ${p}) > 0)`);
+    }
+  }
+  return { page, limit, offset, where: 'WHERE ' + clauses.join(' AND '), params };
+}
+
 exports.getMyApplications = async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  let client;
+  try {
+    const { page, limit, offset, where, params } = applicationFilters(req.query, req.user.id);
+    client = await pool.connect();
+    // A stable read snapshot keeps the count and page consistent if another request adds a record.
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const count = await client.query(`SELECT COUNT(*)::int AS total ${applicationFrom} ${where}`, params);
+    const result = await client.query(
+      `${applicationSelect} ${applicationFrom} ${where}
+       ORDER BY ma.created_at DESC, ma.id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset],
+    );
+    await client.query('COMMIT');
+    const total = Number(count.rows[0].total);
+    const totalPages = Math.ceil(total / limit);
+    return res.json({ success: true, total, page, limit, totalPages, hasMore: page < totalPages, data: result.rows });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
+    return dbError(req, res, error);
+  } finally {
+    client?.release();
+  }
+};
+
+exports.getApplicationById = async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  let applicationId;
+  try {
+    applicationId = queryNumber(req.params.id, undefined, 2147483647);
+  } catch (error) {
+    return res.status(400).json({ success: false, message: 'ID hồ sơ không hợp lệ.' });
+  }
   try {
     const result = await pool.query(
-      'SELECT ma.id, ma.mentee_id, ma.mentor_id, ma.scholarship_id, ma.status, ' +
-      'ma.mentoring_started_at, ma.mentoring_completed_at, ma.scholarship_outcome, ' +
-      "os.id AS outcome_submission_id, os.status AS outcome_submission_status, os.outcome AS submitted_outcome, os.review_note AS outcome_review_note, ma.outcome_verified_at, ma.created_at, ma.introduction, CASE WHEN ma.mentor_id=$1 THEN 'mentor' ELSE 'mentee' END AS viewer_role, "
-      + 'ma.mentor_id,ma.mentee_id, ' +
-      's.title AS scholarship_title, u.full_name AS mentor_name, mentee.full_name AS mentee_name ' +
-      'FROM mentee_applications ma ' +
-      'LEFT JOIN scholarships s ON s.id = ma.scholarship_id ' +
-      'JOIN users u ON u.id = ma.mentor_id JOIN users mentee ON mentee.id=ma.mentee_id ' +
-      "LEFT JOIN LATERAL (SELECT id,status,outcome,review_note FROM mentoring_outcome_submissions WHERE application_id=ma.id ORDER BY id DESC LIMIT 1) os ON TRUE " +
-      'WHERE ma.mentee_id = $1 OR ma.mentor_id = $1 ' +
-      'ORDER BY ma.created_at DESC, ma.id DESC LIMIT 100',
-      [req.user.id]
+      `${applicationSelect} ${applicationFrom}
+       WHERE ma.id = $2 AND (ma.mentee_id = $1 OR ma.mentor_id = $1)`,
+      [req.user.id, applicationId],
     );
-    return res.json({ success: true, total: result.rows.length, data: result.rows });
+    if (!result.rows.length)
+      return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ của bạn.' });
+    return res.json({ success: true, data: result.rows[0] });
   } catch (error) {
     return dbError(req, res, error);
   }

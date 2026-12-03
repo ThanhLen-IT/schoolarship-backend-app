@@ -30,7 +30,7 @@ test('normalizes evidence-backed fields and excludes ambiguous or invalid propos
   assert.equal(output.proposals[0].value, 'Australia');
   assert.equal(output.proposals[0].applicable, true);
   assert.deepEqual(output.proposals[1].value, ['master']);
-  for (const proposal of output.proposals.slice(2)) assert.equal(proposal.applicable, false);
+  for (const proposal of output.proposals.filter(p => ['deadline','benefits','official_url'].includes(p.field))) assert.equal(proposal.applicable, false);
   assert.ok(output.missing_fields.includes('deadline'));
   assert.equal(output.needs_review, true);
 });

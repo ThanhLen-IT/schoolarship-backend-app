@@ -1,0 +1,1901 @@
+{
+  "source": "https://github.com/unicode-org/cldr-json/tree/7d2b9cb11cec08f4d333ad73209deb3df0711c3b",
+  "version": {
+    "_unicodeVersion": "16.0.0",
+    "_cldrVersion": "49"
+  },
+  "notes": "North America includes Northern America, Central America and Caribbean. QO pseudo-region excluded; Antarctica explicit. Code excludes ambiguous/transcontinental countries from automatic inference.",
+  "countries": [
+    {
+      "code": "AD",
+      "continent": "Europe",
+      "names": [
+        "Andorra"
+      ]
+    },
+    {
+      "code": "AE",
+      "continent": "Asia",
+      "names": [
+        "United Arab Emirates",
+        "Các Tiểu Vương quốc Ả Rập Thống nhất"
+      ]
+    },
+    {
+      "code": "AF",
+      "continent": "Asia",
+      "names": [
+        "Afghanistan"
+      ]
+    },
+    {
+      "code": "AG",
+      "continent": "North America",
+      "names": [
+        "Antigua & Barbuda",
+        "Antigua và Barbuda"
+      ]
+    },
+    {
+      "code": "AI",
+      "continent": "North America",
+      "names": [
+        "Anguilla"
+      ]
+    },
+    {
+      "code": "AL",
+      "continent": "Europe",
+      "names": [
+        "Albania"
+      ]
+    },
+    {
+      "code": "AM",
+      "continent": "Asia",
+      "names": [
+        "Armenia"
+      ]
+    },
+    {
+      "code": "AO",
+      "continent": "Africa",
+      "names": [
+        "Angola"
+      ]
+    },
+    {
+      "code": "AQ",
+      "continent": "Antarctica",
+      "names": [
+        "Antarctica",
+        "Nam Cực"
+      ]
+    },
+    {
+      "code": "AR",
+      "continent": "South America",
+      "names": [
+        "Argentina"
+      ]
+    },
+    {
+      "code": "AS",
+      "continent": "Oceania",
+      "names": [
+        "American Samoa",
+        "Samoa thuộc Mỹ"
+      ]
+    },
+    {
+      "code": "AT",
+      "continent": "Europe",
+      "names": [
+        "Austria",
+        "Áo"
+      ]
+    },
+    {
+      "code": "AU",
+      "continent": "Oceania",
+      "names": [
+        "Australia",
+        "Úc"
+      ]
+    },
+    {
+      "code": "AW",
+      "continent": "North America",
+      "names": [
+        "Aruba"
+      ]
+    },
+    {
+      "code": "AX",
+      "continent": "Europe",
+      "names": [
+        "Åland Islands",
+        "Quần đảo Åland"
+      ]
+    },
+    {
+      "code": "AZ",
+      "continent": "Asia",
+      "names": [
+        "Azerbaijan"
+      ]
+    },
+    {
+      "code": "BA",
+      "continent": "Europe",
+      "names": [
+        "Bosnia & Herzegovina",
+        "Bosnia",
+        "Bosnia và Herzegovina"
+      ]
+    },
+    {
+      "code": "BB",
+      "continent": "North America",
+      "names": [
+        "Barbados"
+      ]
+    },
+    {
+      "code": "BD",
+      "continent": "Asia",
+      "names": [
+        "Bangladesh"
+      ]
+    },
+    {
+      "code": "BE",
+      "continent": "Europe",
+      "names": [
+        "Belgium",
+        "Bỉ"
+      ]
+    },
+    {
+      "code": "BF",
+      "continent": "Africa",
+      "names": [
+        "Burkina Faso"
+      ]
+    },
+    {
+      "code": "BG",
+      "continent": "Europe",
+      "names": [
+        "Bulgaria"
+      ]
+    },
+    {
+      "code": "BH",
+      "continent": "Asia",
+      "names": [
+        "Bahrain"
+      ]
+    },
+    {
+      "code": "BI",
+      "continent": "Africa",
+      "names": [
+        "Burundi"
+      ]
+    },
+    {
+      "code": "BJ",
+      "continent": "Africa",
+      "names": [
+        "Benin"
+      ]
+    },
+    {
+      "code": "BL",
+      "continent": "North America",
+      "names": [
+        "St. Barthélemy"
+      ]
+    },
+    {
+      "code": "BM",
+      "continent": "North America",
+      "names": [
+        "Bermuda"
+      ]
+    },
+    {
+      "code": "BN",
+      "continent": "Asia",
+      "names": [
+        "Brunei"
+      ]
+    },
+    {
+      "code": "BO",
+      "continent": "South America",
+      "names": [
+        "Bolivia"
+      ]
+    },
+    {
+      "code": "BQ",
+      "continent": "North America",
+      "names": [
+        "Caribbean Netherlands",
+        "Ca-ri-bê Hà Lan"
+      ]
+    },
+    {
+      "code": "BR",
+      "continent": "South America",
+      "names": [
+        "Brazil"
+      ]
+    },
+    {
+      "code": "BS",
+      "continent": "North America",
+      "names": [
+        "Bahamas"
+      ]
+    },
+    {
+      "code": "BT",
+      "continent": "Asia",
+      "names": [
+        "Bhutan"
+      ]
+    },
+    {
+      "code": "BV",
+      "continent": "South America",
+      "names": [
+        "Bouvet Island",
+        "Đảo Bouvet"
+      ]
+    },
+    {
+      "code": "BW",
+      "continent": "Africa",
+      "names": [
+        "Botswana"
+      ]
+    },
+    {
+      "code": "BY",
+      "continent": "Europe",
+      "names": [
+        "Belarus"
+      ]
+    },
+    {
+      "code": "BZ",
+      "continent": "North America",
+      "names": [
+        "Belize"
+      ]
+    },
+    {
+      "code": "CA",
+      "continent": "North America",
+      "names": [
+        "Canada"
+      ]
+    },
+    {
+      "code": "CC",
+      "continent": "Oceania",
+      "names": [
+        "Cocos (Keeling) Islands",
+        "Cocos Islands",
+        "Quần đảo Cocos (Keeling)"
+      ]
+    },
+    {
+      "code": "CD",
+      "continent": "Africa",
+      "names": [
+        "Congo - Kinshasa",
+        "Congo (DRC)",
+        "Cộng hòa Dân chủ Congo"
+      ]
+    },
+    {
+      "code": "CF",
+      "continent": "Africa",
+      "names": [
+        "Central African Republic",
+        "Cộng hòa Trung Phi"
+      ]
+    },
+    {
+      "code": "CG",
+      "continent": "Africa",
+      "names": [
+        "Congo - Brazzaville",
+        "Congo (Republic)",
+        "Cộng hòa Congo"
+      ]
+    },
+    {
+      "code": "CH",
+      "continent": "Europe",
+      "names": [
+        "Switzerland",
+        "Thụy Sĩ"
+      ]
+    },
+    {
+      "code": "CI",
+      "continent": "Africa",
+      "names": [
+        "Côte d’Ivoire",
+        "Ivory Coast",
+        "Bờ Biển Ngà"
+      ]
+    },
+    {
+      "code": "CK",
+      "continent": "Oceania",
+      "names": [
+        "Cook Islands",
+        "Quần đảo Cook"
+      ]
+    },
+    {
+      "code": "CL",
+      "continent": "South America",
+      "names": [
+        "Chile"
+      ]
+    },
+    {
+      "code": "CM",
+      "continent": "Africa",
+      "names": [
+        "Cameroon"
+      ]
+    },
+    {
+      "code": "CN",
+      "continent": "Asia",
+      "names": [
+        "China",
+        "Trung Quốc"
+      ]
+    },
+    {
+      "code": "CO",
+      "continent": "South America",
+      "names": [
+        "Colombia"
+      ]
+    },
+    {
+      "code": "CQ",
+      "continent": "Europe",
+      "names": [
+        "Sark"
+      ]
+    },
+    {
+      "code": "CR",
+      "continent": "North America",
+      "names": [
+        "Costa Rica"
+      ]
+    },
+    {
+      "code": "CU",
+      "continent": "North America",
+      "names": [
+        "Cuba"
+      ]
+    },
+    {
+      "code": "CV",
+      "continent": "Africa",
+      "names": [
+        "Cape Verde",
+        "Cabo Verde"
+      ]
+    },
+    {
+      "code": "CW",
+      "continent": "North America",
+      "names": [
+        "Curaçao"
+      ]
+    },
+    {
+      "code": "CX",
+      "continent": "Oceania",
+      "names": [
+        "Christmas Island",
+        "Đảo Giáng Sinh"
+      ]
+    },
+    {
+      "code": "CY",
+      "continent": "Asia",
+      "names": [
+        "Cyprus",
+        "Síp"
+      ]
+    },
+    {
+      "code": "CZ",
+      "continent": "Europe",
+      "names": [
+        "Czechia",
+        "Czech Republic",
+        "Séc",
+        "Cộng hòa Séc"
+      ]
+    },
+    {
+      "code": "DE",
+      "continent": "Europe",
+      "names": [
+        "Germany",
+        "Đức"
+      ]
+    },
+    {
+      "code": "DJ",
+      "continent": "Africa",
+      "names": [
+        "Djibouti"
+      ]
+    },
+    {
+      "code": "DK",
+      "continent": "Europe",
+      "names": [
+        "Denmark",
+        "Đan Mạch"
+      ]
+    },
+    {
+      "code": "DM",
+      "continent": "North America",
+      "names": [
+        "Dominica"
+      ]
+    },
+    {
+      "code": "DO",
+      "continent": "North America",
+      "names": [
+        "Dominican Republic",
+        "Cộng hòa Dominica"
+      ]
+    },
+    {
+      "code": "DZ",
+      "continent": "Africa",
+      "names": [
+        "Algeria"
+      ]
+    },
+    {
+      "code": "EA",
+      "continent": "Africa",
+      "names": [
+        "Ceuta & Melilla",
+        "Ceuta và Melilla"
+      ]
+    },
+    {
+      "code": "EC",
+      "continent": "South America",
+      "names": [
+        "Ecuador"
+      ]
+    },
+    {
+      "code": "EE",
+      "continent": "Europe",
+      "names": [
+        "Estonia"
+      ]
+    },
+    {
+      "code": "EG",
+      "continent": "Africa",
+      "names": [
+        "Egypt",
+        "Ai Cập"
+      ]
+    },
+    {
+      "code": "EH",
+      "continent": "Africa",
+      "names": [
+        "Western Sahara",
+        "Tây Sahara"
+      ]
+    },
+    {
+      "code": "ER",
+      "continent": "Africa",
+      "names": [
+        "Eritrea"
+      ]
+    },
+    {
+      "code": "ES",
+      "continent": "Europe",
+      "names": [
+        "Spain",
+        "Tây Ban Nha"
+      ]
+    },
+    {
+      "code": "ET",
+      "continent": "Africa",
+      "names": [
+        "Ethiopia"
+      ]
+    },
+    {
+      "code": "FI",
+      "continent": "Europe",
+      "names": [
+        "Finland",
+        "Phần Lan"
+      ]
+    },
+    {
+      "code": "FJ",
+      "continent": "Oceania",
+      "names": [
+        "Fiji"
+      ]
+    },
+    {
+      "code": "FK",
+      "continent": "South America",
+      "names": [
+        "Falkland Islands",
+        "Falkland Islands (Islas Malvinas)",
+        "Quần đảo Falkland",
+        "Quần đảo Falkland (Islas Malvinas)"
+      ]
+    },
+    {
+      "code": "FM",
+      "continent": "Oceania",
+      "names": [
+        "Micronesia"
+      ]
+    },
+    {
+      "code": "FO",
+      "continent": "Europe",
+      "names": [
+        "Faroe Islands",
+        "Quần đảo Faroe"
+      ]
+    },
+    {
+      "code": "FR",
+      "continent": "Europe",
+      "names": [
+        "France",
+        "Pháp"
+      ]
+    },
+    {
+      "code": "GA",
+      "continent": "Africa",
+      "names": [
+        "Gabon"
+      ]
+    },
+    {
+      "code": "GB",
+      "continent": "Europe",
+      "names": [
+        "United Kingdom",
+        "UK",
+        "Vương quốc Anh"
+      ]
+    },
+    {
+      "code": "GD",
+      "continent": "North America",
+      "names": [
+        "Grenada"
+      ]
+    },
+    {
+      "code": "GE",
+      "continent": "Asia",
+      "names": [
+        "Georgia"
+      ]
+    },
+    {
+      "code": "GF",
+      "continent": "South America",
+      "names": [
+        "French Guiana",
+        "Guiana thuộc Pháp"
+      ]
+    },
+    {
+      "code": "GG",
+      "continent": "Europe",
+      "names": [
+        "Guernsey"
+      ]
+    },
+    {
+      "code": "GH",
+      "continent": "Africa",
+      "names": [
+        "Ghana"
+      ]
+    },
+    {
+      "code": "GI",
+      "continent": "Europe",
+      "names": [
+        "Gibraltar"
+      ]
+    },
+    {
+      "code": "GL",
+      "continent": "North America",
+      "names": [
+        "Greenland"
+      ]
+    },
+    {
+      "code": "GM",
+      "continent": "Africa",
+      "names": [
+        "Gambia"
+      ]
+    },
+    {
+      "code": "GN",
+      "continent": "Africa",
+      "names": [
+        "Guinea"
+      ]
+    },
+    {
+      "code": "GP",
+      "continent": "North America",
+      "names": [
+        "Guadeloupe"
+      ]
+    },
+    {
+      "code": "GQ",
+      "continent": "Africa",
+      "names": [
+        "Equatorial Guinea",
+        "Guinea Xích Đạo"
+      ]
+    },
+    {
+      "code": "GR",
+      "continent": "Europe",
+      "names": [
+        "Greece",
+        "Hy Lạp"
+      ]
+    },
+    {
+      "code": "GS",
+      "continent": "South America",
+      "names": [
+        "South Georgia & South Sandwich Islands",
+        "Nam Georgia & Quần đảo Nam Sandwich"
+      ]
+    },
+    {
+      "code": "GT",
+      "continent": "North America",
+      "names": [
+        "Guatemala"
+      ]
+    },
+    {
+      "code": "GU",
+      "continent": "Oceania",
+      "names": [
+        "Guam"
+      ]
+    },
+    {
+      "code": "GW",
+      "continent": "Africa",
+      "names": [
+        "Guinea-Bissau"
+      ]
+    },
+    {
+      "code": "GY",
+      "continent": "South America",
+      "names": [
+        "Guyana"
+      ]
+    },
+    {
+      "code": "HK",
+      "continent": "Asia",
+      "names": [
+        "Hong Kong SAR China",
+        "Hong Kong",
+        "Đặc khu Hành chính Hồng Kông, Trung Quốc",
+        "Hồng Kông"
+      ]
+    },
+    {
+      "code": "HM",
+      "continent": "Oceania",
+      "names": [
+        "Heard Island & McDonald Islands",
+        "Heard & McDonald Islands",
+        "Quần đảo Heard và McDonald"
+      ]
+    },
+    {
+      "code": "HN",
+      "continent": "North America",
+      "names": [
+        "Honduras"
+      ]
+    },
+    {
+      "code": "HR",
+      "continent": "Europe",
+      "names": [
+        "Croatia"
+      ]
+    },
+    {
+      "code": "HT",
+      "continent": "North America",
+      "names": [
+        "Haiti"
+      ]
+    },
+    {
+      "code": "HU",
+      "continent": "Europe",
+      "names": [
+        "Hungary"
+      ]
+    },
+    {
+      "code": "IC",
+      "continent": "Africa",
+      "names": [
+        "Canary Islands",
+        "Quần đảo Canary"
+      ]
+    },
+    {
+      "code": "ID",
+      "continent": "Asia",
+      "names": [
+        "Indonesia"
+      ]
+    },
+    {
+      "code": "IE",
+      "continent": "Europe",
+      "names": [
+        "Ireland"
+      ]
+    },
+    {
+      "code": "IL",
+      "continent": "Asia",
+      "names": [
+        "Israel"
+      ]
+    },
+    {
+      "code": "IM",
+      "continent": "Europe",
+      "names": [
+        "Isle of Man",
+        "Đảo Man"
+      ]
+    },
+    {
+      "code": "IN",
+      "continent": "Asia",
+      "names": [
+        "India",
+        "Ấn Độ"
+      ]
+    },
+    {
+      "code": "IO",
+      "continent": "Africa",
+      "names": [
+        "British Indian Ocean Territory",
+        "Lãnh thổ Ấn Độ Dương thuộc Anh"
+      ]
+    },
+    {
+      "code": "IQ",
+      "continent": "Asia",
+      "names": [
+        "Iraq"
+      ]
+    },
+    {
+      "code": "IR",
+      "continent": "Asia",
+      "names": [
+        "Iran"
+      ]
+    },
+    {
+      "code": "IS",
+      "continent": "Europe",
+      "names": [
+        "Iceland"
+      ]
+    },
+    {
+      "code": "IT",
+      "continent": "Europe",
+      "names": [
+        "Italy"
+      ]
+    },
+    {
+      "code": "JE",
+      "continent": "Europe",
+      "names": [
+        "Jersey"
+      ]
+    },
+    {
+      "code": "JM",
+      "continent": "North America",
+      "names": [
+        "Jamaica"
+      ]
+    },
+    {
+      "code": "JO",
+      "continent": "Asia",
+      "names": [
+        "Jordan"
+      ]
+    },
+    {
+      "code": "JP",
+      "continent": "Asia",
+      "names": [
+        "Japan",
+        "Nhật Bản"
+      ]
+    },
+    {
+      "code": "KE",
+      "continent": "Africa",
+      "names": [
+        "Kenya"
+      ]
+    },
+    {
+      "code": "KG",
+      "continent": "Asia",
+      "names": [
+        "Kyrgyzstan"
+      ]
+    },
+    {
+      "code": "KH",
+      "continent": "Asia",
+      "names": [
+        "Cambodia",
+        "Campuchia"
+      ]
+    },
+    {
+      "code": "KI",
+      "continent": "Oceania",
+      "names": [
+        "Kiribati"
+      ]
+    },
+    {
+      "code": "KM",
+      "continent": "Africa",
+      "names": [
+        "Comoros"
+      ]
+    },
+    {
+      "code": "KN",
+      "continent": "North America",
+      "names": [
+        "St. Kitts & Nevis",
+        "St. Kitts và Nevis"
+      ]
+    },
+    {
+      "code": "KP",
+      "continent": "Asia",
+      "names": [
+        "North Korea",
+        "Triều Tiên"
+      ]
+    },
+    {
+      "code": "KR",
+      "continent": "Asia",
+      "names": [
+        "South Korea",
+        "Hàn Quốc"
+      ]
+    },
+    {
+      "code": "KW",
+      "continent": "Asia",
+      "names": [
+        "Kuwait"
+      ]
+    },
+    {
+      "code": "KY",
+      "continent": "North America",
+      "names": [
+        "Cayman Islands",
+        "Quần đảo Cayman"
+      ]
+    },
+    {
+      "code": "KZ",
+      "continent": "Asia",
+      "names": [
+        "Kazakhstan"
+      ]
+    },
+    {
+      "code": "LA",
+      "continent": "Asia",
+      "names": [
+        "Laos",
+        "Lào"
+      ]
+    },
+    {
+      "code": "LB",
+      "continent": "Asia",
+      "names": [
+        "Lebanon",
+        "Li-băng"
+      ]
+    },
+    {
+      "code": "LC",
+      "continent": "North America",
+      "names": [
+        "St. Lucia"
+      ]
+    },
+    {
+      "code": "LI",
+      "continent": "Europe",
+      "names": [
+        "Liechtenstein"
+      ]
+    },
+    {
+      "code": "LK",
+      "continent": "Asia",
+      "names": [
+        "Sri Lanka"
+      ]
+    },
+    {
+      "code": "LR",
+      "continent": "Africa",
+      "names": [
+        "Liberia"
+      ]
+    },
+    {
+      "code": "LS",
+      "continent": "Africa",
+      "names": [
+        "Lesotho"
+      ]
+    },
+    {
+      "code": "LT",
+      "continent": "Europe",
+      "names": [
+        "Lithuania",
+        "Litva"
+      ]
+    },
+    {
+      "code": "LU",
+      "continent": "Europe",
+      "names": [
+        "Luxembourg"
+      ]
+    },
+    {
+      "code": "LV",
+      "continent": "Europe",
+      "names": [
+        "Latvia"
+      ]
+    },
+    {
+      "code": "LY",
+      "continent": "Africa",
+      "names": [
+        "Libya"
+      ]
+    },
+    {
+      "code": "MA",
+      "continent": "Africa",
+      "names": [
+        "Morocco",
+        "Ma-rốc"
+      ]
+    },
+    {
+      "code": "MC",
+      "continent": "Europe",
+      "names": [
+        "Monaco"
+      ]
+    },
+    {
+      "code": "MD",
+      "continent": "Europe",
+      "names": [
+        "Moldova"
+      ]
+    },
+    {
+      "code": "ME",
+      "continent": "Europe",
+      "names": [
+        "Montenegro"
+      ]
+    },
+    {
+      "code": "MF",
+      "continent": "North America",
+      "names": [
+        "St. Martin"
+      ]
+    },
+    {
+      "code": "MG",
+      "continent": "Africa",
+      "names": [
+        "Madagascar"
+      ]
+    },
+    {
+      "code": "MH",
+      "continent": "Oceania",
+      "names": [
+        "Marshall Islands",
+        "Quần đảo Marshall"
+      ]
+    },
+    {
+      "code": "MK",
+      "continent": "Europe",
+      "names": [
+        "North Macedonia",
+        "Bắc Macedonia"
+      ]
+    },
+    {
+      "code": "ML",
+      "continent": "Africa",
+      "names": [
+        "Mali"
+      ]
+    },
+    {
+      "code": "MM",
+      "continent": "Asia",
+      "names": [
+        "Myanmar (Burma)",
+        "Myanmar",
+        "Myanmar (Miến Điện)"
+      ]
+    },
+    {
+      "code": "MN",
+      "continent": "Asia",
+      "names": [
+        "Mongolia",
+        "Mông Cổ"
+      ]
+    },
+    {
+      "code": "MO",
+      "continent": "Asia",
+      "names": [
+        "Macao SAR China",
+        "Macao",
+        "Đặc khu Hành chính Macao, Trung Quốc"
+      ]
+    },
+    {
+      "code": "MP",
+      "continent": "Oceania",
+      "names": [
+        "Northern Mariana Islands",
+        "Quần đảo Bắc Mariana"
+      ]
+    },
+    {
+      "code": "MQ",
+      "continent": "North America",
+      "names": [
+        "Martinique"
+      ]
+    },
+    {
+      "code": "MR",
+      "continent": "Africa",
+      "names": [
+        "Mauritania"
+      ]
+    },
+    {
+      "code": "MS",
+      "continent": "North America",
+      "names": [
+        "Montserrat"
+      ]
+    },
+    {
+      "code": "MT",
+      "continent": "Europe",
+      "names": [
+        "Malta"
+      ]
+    },
+    {
+      "code": "MU",
+      "continent": "Africa",
+      "names": [
+        "Mauritius"
+      ]
+    },
+    {
+      "code": "MV",
+      "continent": "Asia",
+      "names": [
+        "Maldives"
+      ]
+    },
+    {
+      "code": "MW",
+      "continent": "Africa",
+      "names": [
+        "Malawi"
+      ]
+    },
+    {
+      "code": "MX",
+      "continent": "North America",
+      "names": [
+        "Mexico"
+      ]
+    },
+    {
+      "code": "MY",
+      "continent": "Asia",
+      "names": [
+        "Malaysia"
+      ]
+    },
+    {
+      "code": "MZ",
+      "continent": "Africa",
+      "names": [
+        "Mozambique"
+      ]
+    },
+    {
+      "code": "NA",
+      "continent": "Africa",
+      "names": [
+        "Namibia"
+      ]
+    },
+    {
+      "code": "NC",
+      "continent": "Oceania",
+      "names": [
+        "New Caledonia"
+      ]
+    },
+    {
+      "code": "NE",
+      "continent": "Africa",
+      "names": [
+        "Niger"
+      ]
+    },
+    {
+      "code": "NF",
+      "continent": "Oceania",
+      "names": [
+        "Norfolk Island",
+        "Đảo Norfolk"
+      ]
+    },
+    {
+      "code": "NG",
+      "continent": "Africa",
+      "names": [
+        "Nigeria"
+      ]
+    },
+    {
+      "code": "NI",
+      "continent": "North America",
+      "names": [
+        "Nicaragua"
+      ]
+    },
+    {
+      "code": "NL",
+      "continent": "Europe",
+      "names": [
+        "Netherlands",
+        "Hà Lan"
+      ]
+    },
+    {
+      "code": "NO",
+      "continent": "Europe",
+      "names": [
+        "Norway",
+        "Na Uy"
+      ]
+    },
+    {
+      "code": "NP",
+      "continent": "Asia",
+      "names": [
+        "Nepal"
+      ]
+    },
+    {
+      "code": "NR",
+      "continent": "Oceania",
+      "names": [
+        "Nauru",
+        "Naoero"
+      ]
+    },
+    {
+      "code": "NU",
+      "continent": "Oceania",
+      "names": [
+        "Niue"
+      ]
+    },
+    {
+      "code": "NZ",
+      "continent": "Oceania",
+      "names": [
+        "New Zealand",
+        "Aotearoa New Zealand"
+      ]
+    },
+    {
+      "code": "OM",
+      "continent": "Asia",
+      "names": [
+        "Oman"
+      ]
+    },
+    {
+      "code": "PA",
+      "continent": "North America",
+      "names": [
+        "Panama"
+      ]
+    },
+    {
+      "code": "PE",
+      "continent": "South America",
+      "names": [
+        "Peru"
+      ]
+    },
+    {
+      "code": "PF",
+      "continent": "Oceania",
+      "names": [
+        "French Polynesia",
+        "Polynesia thuộc Pháp"
+      ]
+    },
+    {
+      "code": "PG",
+      "continent": "Oceania",
+      "names": [
+        "Papua New Guinea"
+      ]
+    },
+    {
+      "code": "PH",
+      "continent": "Asia",
+      "names": [
+        "Philippines"
+      ]
+    },
+    {
+      "code": "PK",
+      "continent": "Asia",
+      "names": [
+        "Pakistan"
+      ]
+    },
+    {
+      "code": "PL",
+      "continent": "Europe",
+      "names": [
+        "Poland",
+        "Ba Lan"
+      ]
+    },
+    {
+      "code": "PM",
+      "continent": "North America",
+      "names": [
+        "St. Pierre & Miquelon",
+        "Saint Pierre và Miquelon"
+      ]
+    },
+    {
+      "code": "PN",
+      "continent": "Oceania",
+      "names": [
+        "Pitcairn Islands",
+        "Pitcairn",
+        "Quần đảo Pitcairn"
+      ]
+    },
+    {
+      "code": "PR",
+      "continent": "North America",
+      "names": [
+        "Puerto Rico"
+      ]
+    },
+    {
+      "code": "PS",
+      "continent": "Asia",
+      "names": [
+        "Palestinian Territories",
+        "Palestine",
+        "Lãnh thổ Palestine"
+      ]
+    },
+    {
+      "code": "PT",
+      "continent": "Europe",
+      "names": [
+        "Portugal",
+        "Bồ Đào Nha"
+      ]
+    },
+    {
+      "code": "PW",
+      "continent": "Oceania",
+      "names": [
+        "Palau"
+      ]
+    },
+    {
+      "code": "PY",
+      "continent": "South America",
+      "names": [
+        "Paraguay"
+      ]
+    },
+    {
+      "code": "QA",
+      "continent": "Asia",
+      "names": [
+        "Qatar"
+      ]
+    },
+    {
+      "code": "RE",
+      "continent": "Africa",
+      "names": [
+        "Réunion"
+      ]
+    },
+    {
+      "code": "RO",
+      "continent": "Europe",
+      "names": [
+        "Romania"
+      ]
+    },
+    {
+      "code": "RS",
+      "continent": "Europe",
+      "names": [
+        "Serbia"
+      ]
+    },
+    {
+      "code": "RU",
+      "continent": "Europe",
+      "names": [
+        "Russia",
+        "Nga"
+      ]
+    },
+    {
+      "code": "RW",
+      "continent": "Africa",
+      "names": [
+        "Rwanda"
+      ]
+    },
+    {
+      "code": "SA",
+      "continent": "Asia",
+      "names": [
+        "Saudi Arabia",
+        "Ả Rập Xê-út"
+      ]
+    },
+    {
+      "code": "SB",
+      "continent": "Oceania",
+      "names": [
+        "Solomon Islands",
+        "Quần đảo Solomon"
+      ]
+    },
+    {
+      "code": "SC",
+      "continent": "Africa",
+      "names": [
+        "Seychelles"
+      ]
+    },
+    {
+      "code": "SD",
+      "continent": "Africa",
+      "names": [
+        "Sudan"
+      ]
+    },
+    {
+      "code": "SE",
+      "continent": "Europe",
+      "names": [
+        "Sweden",
+        "Thụy Điển"
+      ]
+    },
+    {
+      "code": "SG",
+      "continent": "Asia",
+      "names": [
+        "Singapore"
+      ]
+    },
+    {
+      "code": "SH",
+      "continent": "Africa",
+      "names": [
+        "St. Helena, Ascension & Tristan da Cunha",
+        "St. Helena"
+      ]
+    },
+    {
+      "code": "SI",
+      "continent": "Europe",
+      "names": [
+        "Slovenia"
+      ]
+    },
+    {
+      "code": "SJ",
+      "continent": "Europe",
+      "names": [
+        "Svalbard & Jan Mayen",
+        "Svalbard và Jan Mayen"
+      ]
+    },
+    {
+      "code": "SK",
+      "continent": "Europe",
+      "names": [
+        "Slovakia"
+      ]
+    },
+    {
+      "code": "SL",
+      "continent": "Africa",
+      "names": [
+        "Sierra Leone"
+      ]
+    },
+    {
+      "code": "SM",
+      "continent": "Europe",
+      "names": [
+        "San Marino"
+      ]
+    },
+    {
+      "code": "SN",
+      "continent": "Africa",
+      "names": [
+        "Senegal"
+      ]
+    },
+    {
+      "code": "SO",
+      "continent": "Africa",
+      "names": [
+        "Somalia"
+      ]
+    },
+    {
+      "code": "SR",
+      "continent": "South America",
+      "names": [
+        "Suriname"
+      ]
+    },
+    {
+      "code": "SS",
+      "continent": "Africa",
+      "names": [
+        "South Sudan",
+        "Nam Sudan"
+      ]
+    },
+    {
+      "code": "ST",
+      "continent": "Africa",
+      "names": [
+        "São Tomé & Príncipe",
+        "São Tomé và Príncipe"
+      ]
+    },
+    {
+      "code": "SV",
+      "continent": "North America",
+      "names": [
+        "El Salvador"
+      ]
+    },
+    {
+      "code": "SX",
+      "continent": "North America",
+      "names": [
+        "Sint Maarten"
+      ]
+    },
+    {
+      "code": "SY",
+      "continent": "Asia",
+      "names": [
+        "Syria"
+      ]
+    },
+    {
+      "code": "SZ",
+      "continent": "Africa",
+      "names": [
+        "Eswatini",
+        "Swaziland"
+      ]
+    },
+    {
+      "code": "TC",
+      "continent": "North America",
+      "names": [
+        "Turks & Caicos Islands",
+        "Quần đảo Turks và Caicos"
+      ]
+    },
+    {
+      "code": "TD",
+      "continent": "Africa",
+      "names": [
+        "Chad"
+      ]
+    },
+    {
+      "code": "TF",
+      "continent": "Africa",
+      "names": [
+        "French Southern and Antarctic Lands",
+        "French Southern Territories",
+        "Lãnh thổ phía Nam Thuộc Pháp"
+      ]
+    },
+    {
+      "code": "TG",
+      "continent": "Africa",
+      "names": [
+        "Togo"
+      ]
+    },
+    {
+      "code": "TH",
+      "continent": "Asia",
+      "names": [
+        "Thailand",
+        "Thái Lan"
+      ]
+    },
+    {
+      "code": "TJ",
+      "continent": "Asia",
+      "names": [
+        "Tajikistan"
+      ]
+    },
+    {
+      "code": "TK",
+      "continent": "Oceania",
+      "names": [
+        "Tokelau"
+      ]
+    },
+    {
+      "code": "TL",
+      "continent": "Asia",
+      "names": [
+        "Timor-Leste",
+        "East Timor",
+        "Đông Timor"
+      ]
+    },
+    {
+      "code": "TM",
+      "continent": "Asia",
+      "names": [
+        "Turkmenistan"
+      ]
+    },
+    {
+      "code": "TN",
+      "continent": "Africa",
+      "names": [
+        "Tunisia"
+      ]
+    },
+    {
+      "code": "TO",
+      "continent": "Oceania",
+      "names": [
+        "Tonga"
+      ]
+    },
+    {
+      "code": "TR",
+      "continent": "Asia",
+      "names": [
+        "Türkiye",
+        "Turkey",
+        "Thổ Nhĩ Kỳ"
+      ]
+    },
+    {
+      "code": "TT",
+      "continent": "North America",
+      "names": [
+        "Trinidad & Tobago",
+        "Trinidad và Tobago"
+      ]
+    },
+    {
+      "code": "TV",
+      "continent": "Oceania",
+      "names": [
+        "Tuvalu"
+      ]
+    },
+    {
+      "code": "TW",
+      "continent": "Asia",
+      "names": [
+        "Taiwan",
+        "Đài Loan"
+      ]
+    },
+    {
+      "code": "TZ",
+      "continent": "Africa",
+      "names": [
+        "Tanzania"
+      ]
+    },
+    {
+      "code": "UA",
+      "continent": "Europe",
+      "names": [
+        "Ukraine",
+        "Ukraina"
+      ]
+    },
+    {
+      "code": "UG",
+      "continent": "Africa",
+      "names": [
+        "Uganda"
+      ]
+    },
+    {
+      "code": "UM",
+      "continent": "Oceania",
+      "names": [
+        "U.S. Outlying Islands",
+        "Các tiểu đảo xa của Hoa Kỳ"
+      ]
+    },
+    {
+      "code": "US",
+      "continent": "North America",
+      "names": [
+        "United States",
+        "US",
+        "Hoa Kỳ",
+        "Mỹ"
+      ]
+    },
+    {
+      "code": "UY",
+      "continent": "South America",
+      "names": [
+        "Uruguay"
+      ]
+    },
+    {
+      "code": "UZ",
+      "continent": "Asia",
+      "names": [
+        "Uzbekistan"
+      ]
+    },
+    {
+      "code": "VA",
+      "continent": "Europe",
+      "names": [
+        "Vatican City",
+        "Thành Vatican"
+      ]
+    },
+    {
+      "code": "VC",
+      "continent": "North America",
+      "names": [
+        "St. Vincent & Grenadines",
+        "St. Vincent và Grenadines"
+      ]
+    },
+    {
+      "code": "VE",
+      "continent": "South America",
+      "names": [
+        "Venezuela"
+      ]
+    },
+    {
+      "code": "VG",
+      "continent": "North America",
+      "names": [
+        "British Virgin Islands",
+        "Quần đảo Virgin thuộc Anh"
+      ]
+    },
+    {
+      "code": "VI",
+      "continent": "North America",
+      "names": [
+        "U.S. Virgin Islands",
+        "Quần đảo Virgin thuộc Hoa Kỳ"
+      ]
+    },
+    {
+      "code": "VN",
+      "continent": "Asia",
+      "names": [
+        "Vietnam",
+        "Việt Nam"
+      ]
+    },
+    {
+      "code": "VU",
+      "continent": "Oceania",
+      "names": [
+        "Vanuatu"
+      ]
+    },
+    {
+      "code": "WF",
+      "continent": "Oceania",
+      "names": [
+        "Wallis & Futuna",
+        "Wallis và Futuna"
+      ]
+    },
+    {
+      "code": "WS",
+      "continent": "Oceania",
+      "names": [
+        "Samoa"
+      ]
+    },
+    {
+      "code": "XK",
+      "continent": "Europe",
+      "names": [
+        "Kosovo"
+      ]
+    },
+    {
+      "code": "YE",
+      "continent": "Asia",
+      "names": [
+        "Yemen"
+      ]
+    },
+    {
+      "code": "YT",
+      "continent": "Africa",
+      "names": [
+        "Mayotte"
+      ]
+    },
+    {
+      "code": "ZA",
+      "continent": "Africa",
+      "names": [
+        "South Africa",
+        "Nam Phi"
+      ]
+    },
+    {
+      "code": "ZM",
+      "continent": "Africa",
+      "names": [
+        "Zambia"
+      ]
+    },
+    {
+      "code": "ZW",
+      "continent": "Africa",
+      "names": [
+        "Zimbabwe"
+      ]
+    }
+  ]
+}
