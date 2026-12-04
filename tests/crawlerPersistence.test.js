@@ -8,9 +8,9 @@ const realRequire = createRequire(file);
 const url = id => `https://ybox.vn/hoc-bong/${id}`;
 const timeout = () => Object.assign(new Error('fixture timeout'), { name: 'TimeoutError' });
 
-function fixture({ ids = ['a', 'b'], existing = [], gotoError, selectorError, checkpointError } = {}) {
+function fixture({ ids = ['a', 'b'], existing = [], gotoError, selectorError, checkpointError, failNewPage } = {}) {
   const rows = [], calls = [], progress = [], handlers = {};
-  let current = 'about:blank', closed = 0;
+  let current = 'about:blank', closed = 0, pagesCreated = 0;
   const page = {
     setRequestInterception: async value => assert.equal(value, true),
     on: (event, fn) => { handlers[event] = fn; },
@@ -19,7 +19,7 @@ function fixture({ ids = ['a', 'b'], existing = [], gotoError, selectorError, ch
       calls.push(target);
       if (target === url('b')) assert.ok(rows.some(row => row[1] === url('a')), 'a saved before navigating to b');
       current = target;
-      if (gotoError) await gotoError(target, calls);
+      if (gotoError) await gotoError(target, calls, pagesCreated);
       return { status: () => 200 };
     },
     async waitForSelector() { if (selectorError) await selectorError(current); },
@@ -37,7 +37,7 @@ function fixture({ ids = ['a', 'b'], existing = [], gotoError, selectorError, ch
   } };
   const mocks = {
     dotenv: { config() {} },
-    puppeteer: { launch: async () => ({ newPage: async () => page, close: async () => { closed++; } }) },
+    puppeteer: { launch: async () => ({ newPage: async () => { pagesCreated++; if(failNewPage && pagesCreated>1) throw new Error("Browser disconnected"); return {...page, close: async () => {}}; }, close: async () => { closed++; } }) },
     '../config/db': pool,
     './yboxListCrawler': { collectYboxItems: async () => ({items:ids.map(id => ({title:id,detailUrl:url(id)}))}) },
   };
@@ -49,7 +49,7 @@ function fixture({ ids = ['a', 'b'], existing = [], gotoError, selectorError, ch
     key:'ybox-all',sourceName:'YBOX',sourceUrl:'https://ybox.vn/list',baseUrl:'https://ybox.vn',
     initialWait:0,steps:[],selectors:{item:'.post',link:'a',detailContent:'#post-content'},
   });
-  return {run,rows,calls,progress,handlers,closed:()=>closed};
+  return {run,rows,calls,progress,handlers,closed:()=>closed,pagesCreated:()=>pagesCreated};
 }
 
 test('save each article before the next navigation; skip existing URLs and checkpoint progress', async () => {
@@ -100,4 +100,23 @@ test('non-timeout failures are skipped without retries',async()=>{
   const r=await f.run();
   assert.equal(r.saved,1); assert.equal(r.failed,1);
   assert.equal(f.calls.filter(u=>u===url('broken')).length,1);
+});
+
+test('detached frame retries on a new tab and does not poison subsequent articles',async()=>{
+  const f=fixture({gotoError:async(target,calls,pageNumber)=>{
+    if(target===url('a')&&pageNumber===1)throw new Error('Navigating frame was detached');
+  }});
+  const r=await f.run();assert.equal(r.saved,2);assert.equal(r.failed,0);assert.equal(f.pagesCreated(),2);
+});
+test('two broken frames skip one article; a new tab is used for the next article',async()=>{
+  const f=fixture({ids:['broken','a'],gotoError:async target=>{
+    if(target===url('broken'))throw new Error("Attempted to use detached Frame 'fixture'");
+  }});
+  const r=await f.run();assert.equal(r.failed,1);assert.equal(r.saved,1);assert.equal(f.pagesCreated(),3);
+});
+test('failed browser recovery stops the source while keeping previous saves',async()=>{
+  const f=fixture({failNewPage:true,gotoError:async target=>{
+    if(target===url('b'))throw new Error('Target closed');
+  }});
+  const r=await f.run();assert.equal(r.status,'failed');assert.equal(r.saved,1);assert.equal(f.closed(),1);
 });

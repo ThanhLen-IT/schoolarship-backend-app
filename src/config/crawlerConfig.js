@@ -23,8 +23,7 @@ const COMMON_YBOX_CONFIG = {
   },
   steps: [
     {
-      type: "waitForSelector",
-      selector: "#tmp-check",
+      type: "waitForYboxList",
       label: "Đợi danh sách bài viết tải xong",
       waitAfter: 1000,
     },

@@ -5,6 +5,7 @@ const pool = require("../config/db");
 const { normalizeStudyLevels, sanitizeScholarshipHtml } = require("../utils/scholarshipContent");
 const { isYboxSource, extractYboxArticle } = require("../utils/yboxContent");
 const { collectUitScholarships } = require("./uitForumCrawler");
+const { waitForYboxList } = require("./yboxPageReadiness");
 const { collectYboxItems } = require("./yboxListCrawler");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,7 +32,7 @@ function validateConfig(config) {
 /* ──────────────────────────────────────────────
    2. Thực thi các bước thao tác khai báo trong config
    ────────────────────────────────────────────── */
-async function runSteps(page, steps = []) {
+async function runSteps(page, steps = [], config, httpStatus) {
   for (const step of steps) {
     if (step.label) console.log(`👉 ${step.label}`);
 
@@ -48,6 +49,9 @@ async function runSteps(page, steps = []) {
           const el = document.querySelector(sel);
           if (el && !el.checked) el.click();
         }, step.selector);
+        break;
+      case "waitForYboxList":
+        await waitForYboxList(page, config, {timeout: step.timeout || 15000, httpStatus});
         break;
       case "waitForSelector":
         await page.waitForSelector(step.selector, {
@@ -71,40 +75,35 @@ async function runSteps(page, steps = []) {
    5. Truy cập chi tiết & Bóc tách nội dung HTML
    ────────────────────────────────────────────── */
 async function getDetailHtml(page, detailUrl, selector) {
-  // Only timeouts get one retry. Never persist an incomplete/empty article.
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      console.log(`  ➡️ Đang tải chi tiết (${attempt}/2): ${detailUrl}`);
-      try {
-        const response = await page.goto(detailUrl, {
-          waitUntil: "domcontentloaded", timeout: 30000,
-        });
-        if (response && response.status() >= 400) {
-          throw new Error(`HTTP ${response.status()}`);
-        }
-      } catch (error) {
-        if (error.name !== "TimeoutError") throw error;
-        // Navigation may time out after the article itself has loaded.
-        // Require the final URL to match, avoiding content from the previous page.
-        const loaded = new URL(page.url());
-        const target = new URL(detailUrl);
-        if (loaded.origin !== target.origin || loaded.pathname !== target.pathname) throw error;
-      }
-      await page.waitForSelector(selector, { timeout: 15000 });
-      const html = await page.evaluate(sel => {
-        const element = document.querySelector(sel);
-        return element ? element.outerHTML : "";
-      }, selector);
-      const content = isYboxSource(detailUrl) ? extractYboxArticle(html) : html;
-      if (!content.trim()) throw new Error("Nội dung chi tiết trống.");
-      return content;
-    } catch (error) {
-      console.error(`  ❌ Lỗi tải chi tiết ${detailUrl}:`, error.message);
-      if (attempt === 2 || error.name !== "TimeoutError") throw error;
-      await page.goto("about:blank", { waitUntil: "domcontentloaded", timeout: 5000 });
-      await delay(1500);
-    }
+  console.log(`  ➡️ Đang tải chi tiết: ${detailUrl}`);
+  try {
+    const response = await page.goto(detailUrl, {waitUntil: "domcontentloaded", timeout: 30000});
+    if (response && response.status() >= 400) throw new Error(`HTTP ${response.status()}`);
+  } catch(error) {
+    if(error.name !== "TimeoutError") throw error;
+    const loaded=new URL(page.url()), target=new URL(detailUrl);
+    if(loaded.origin!==target.origin || loaded.pathname!==target.pathname) throw error;
   }
+  await page.waitForSelector(selector, {timeout:15000});
+  const html=await page.evaluate(sel=>document.querySelector(sel)?.outerHTML || "",selector);
+  const content=isYboxSource(detailUrl)?extractYboxArticle(html):html;
+  if(!content.trim())throw new Error("Nội dung chi tiết trống.");
+  return content;
+}
+
+function detached(error) {
+  return /detached\s+frame|frame\s+was\s+detached|target\s+closed|session\s+closed|page\s+crashed/i.test(error.message || "");
+}
+async function newCrawlerPage(browser) {
+  const page=await browser.newPage();
+  await page.setRequestInterception(true);
+  page.on("request", request=>{
+    const skip=["image","media","font"].includes(request.resourceType());
+    (skip?request.abort():request.continue()).catch(()=>{});
+  });
+  // Puppeteer emits 'error' when its renderer crashes. Keep the next article off this tab.
+  page.on("error", ()=>{page.crawlerCrashed=true;});
+  return page;
 }
 
 /* ──────────────────────────────────────────────
@@ -183,19 +182,15 @@ async function crawlScholarships(config) {
       });
 
       // 1. Quét danh sách
-      const page = await browser.newPage();
-      await page.setRequestInterception(true);
-      page.on("request", request => {
-        const skip = ["image", "media", "font"].includes(request.resourceType());
-        (skip ? request.abort() : request.continue()).catch(() => {});
+      let page = await newCrawlerPage(browser);
+      const response = await page.goto(config.sourceUrl, {
+        waitUntil: "domcontentloaded", timeout: 60000,
       });
-      await page.goto(config.sourceUrl, {
-        waitUntil: "networkidle2",
-        timeout: 60000,
-      });
+      const httpStatus=response?.status() ?? null;
+      if(httpStatus!==null && httpStatus>=400)throw new Error(`YBOX HTTP ${httpStatus}: ${config.sourceUrl}`);
       await delay(config.initialWait ?? 3000);
 
-      await runSteps(page, config.steps);
+      await runSteps(page, config.steps, config, httpStatus);
 
       const listing = await collectYboxItems(page, config);
       items = listing.items;
@@ -222,13 +217,29 @@ async function crawlScholarships(config) {
       for (const item of items) {
         let detailFailed = false;
         if (config.selectors.detailContent) {
-          try {
-            item.html = await getDetailHtml(page, item.detailUrl, config.selectors.detailContent);
-          } catch {
-            failed++;
-            detailFailed = true;
+          for(let attempt=1;attempt<=2;attempt++) {
+            // A failed recovery stops this source; do not burn through all URLs on a dead browser.
+            if(!page || page.crawlerCrashed || page.isClosed?.()) {
+              if(page)await page.close().catch(()=>{});
+              page=await newCrawlerPage(browser);
+            }
+            try {
+              item.html=await getDetailHtml(page,item.detailUrl,config.selectors.detailContent);
+              break;
+            }catch(error){
+              console.error(`  ❌ Lỗi tải chi tiết (${attempt}/2) ${item.detailUrl}:`,error.message);
+              const broken=detached(error)||page.crawlerCrashed;
+              if(broken){await page.close().catch(()=>{});page=null;}
+              if(attempt===2 || (!broken && error.name!=="TimeoutError")) {
+                failed++;detailFailed=true;break;
+              }
+              // Retry on a clean tab, even when a navigation/selector timed out.
+              if(page){await page.close().catch(()=>{});page=null;}
+              await delay(1500);
+            }
           }
         }
+
         if (!detailFailed) await saveItem(item);
         delete item.html; // Do not retain hundreds of article bodies in memory.
         await checkpoint();
