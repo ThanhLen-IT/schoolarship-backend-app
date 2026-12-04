@@ -150,6 +150,11 @@ function buildFilters(queryParams, publicOnly = false) {
     addCondition(`EXISTS(SELECT 1 FROM unnest(COALESCE(majors, ARRAY[]::TEXT[])) m WHERE scholarship_fold(scholarship_filter_value('major',m)) IN (?, 'all_fields'))`, fold(require('./scholarshipMajors').canonicalMajor(major)));
   }
 
+  if (!publicOnly && queryParams.home_featured) {
+    if (!['true','false'].includes(queryParams.home_featured)) throw new Error('Bộ lọc banner không hợp lệ.');
+    conditions.push('home_featured_order IS '+(queryParams.home_featured==='true'?'NOT ':'')+'NULL');
+  }
+
   // Admin can focus on exceptions across the entire result set, not only a page.
   if (!publicOnly && queryParams.ai_filter) {
     const predicates = {

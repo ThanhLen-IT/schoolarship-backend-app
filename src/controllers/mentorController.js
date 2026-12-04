@@ -1,3 +1,4 @@
+const {TODAY_SQL}=require('../utils/scholarshipLifecycle');
 const pool = require('../config/db');
 const fs = require('fs/promises');
 
@@ -150,6 +151,9 @@ exports.getMentors = async (req, res) => {
         return res.status(400).json({ success: false, message: 'page/limit không hợp lệ!' });
     }
 
+    if (req.query.featured !== undefined && !['true','false'].includes(req.query.featured))
+        return res.status(400).json({success:false,message:'featured phải là true hoặc false.'});
+    const featured=req.query.featured==='true';
     const where = ["u.role = 'mentor'", 'u.is_mentor = TRUE', 'u.is_active = TRUE'];
     const params = [];
     if (req.query.scholarship_id) {
@@ -185,23 +189,38 @@ exports.getMentors = async (req, res) => {
                 ) ratings ON ratings.mentor_id = u.id
             `;
         }
+        if(featured) {
+            scopedFrom=scopedFrom.replace("WHERE mv.user_id = u.id AND mv.status = 'approved'",
+                `WHERE mv.user_id = u.id AND mv.status = 'approved' AND EXISTS(
+                 SELECT 1 FROM scholarships eligible WHERE eligible.id=mv.scholarship_id
+                   AND eligible.status='published' AND eligible.deadline>=${TODAY_SQL})`);
+            // Only completed applications with matching participants count as review evidence.
+            scopedRatings=`LEFT JOIN (
+              SELECT mr.mentor_id,ROUND(AVG(mr.rating)::numeric,1) AS avg_rating,COUNT(*)::int AS total_reviews
+              FROM mentor_reviews mr JOIN mentee_applications ma ON ma.id=mr.application_id
+                AND ma.mentor_id=mr.mentor_id AND ma.mentee_id=mr.mentee_id
+              WHERE ma.status='completed' ${req.query.scholarship_id?'AND ma.scholarship_id=$1':''}
+              GROUP BY mr.mentor_id
+            ) ratings ON ratings.mentor_id=u.id`;
+            where.push('COALESCE(ratings.total_reviews,0)>=5');
+        }
         if (req.query.scholarship_id) where.push("s.status = 'published'");
         const filter = ' WHERE ' + where.join(' AND ');
         const count = await pool.query(
-            'SELECT COUNT(*)::int AS total ' + scopedFrom + filter,
+            'SELECT COUNT(*)::int AS total ' + scopedFrom + (featured ? scopedRatings : '') + filter,
             params
         );
         const result = await pool.query(
             `SELECT u.id, u.full_name, u.username, u.avatar_url, u.bio, u.skills, u.experience_role, u.experience_organization, u.university, u.major, u.role, u.is_mentor,
-                    mv.hourly_rate, mv.calendly_link, mv.qr_payment_url,
+                    mv.scholarship_id, mv.hourly_rate, mv.calendly_link, mv.qr_payment_url,
                     s.title AS scholarship_name, ratings.avg_rating,
                     COALESCE(ratings.total_reviews, 0) AS total_reviews
              ${scopedFrom} ${scopedRatings} ${filter}
-             ORDER BY ratings.avg_rating DESC NULLS LAST, u.xp_points DESC, u.id ASC
+             ORDER BY ${featured ? 'ratings.avg_rating DESC NULLS LAST, ratings.total_reviews DESC, u.id ASC' : 'ratings.avg_rating DESC NULLS LAST, u.xp_points DESC, u.id ASC'}
              LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             [...params, limit, (page - 1) * limit]
         );
-        return res.json({ success: true, page, limit, total: count.rows[0].total, totalPages: Math.ceil(count.rows[0].total / limit), data: result.rows });
+        return res.json({ success: true, page, limit, total: count.rows[0].total, totalPages: Math.ceil(count.rows[0].total / limit), ...(featured?{featured_criteria:{minimum_reviews:5,active_scholarship_required:true,order:['average_rating','review_count','id']}}:{}), data: result.rows });
     } catch (err) {
         req.logError?.(err);
         return res.status(500).json({ success: false, message: 'Lỗi máy chủ!' });
@@ -226,10 +245,16 @@ exports.getMentorDetail = async (req, res) => {
       "AND mv.status = 'approved'",
       "AND mv.status = 'approved' AND ($2::integer IS NULL OR mv.scholarship_id=$2)",
     );
+    // An unscoped profile should open an active service when the mentor has one.
+    const profileFrom=scopedFrom.replace('ORDER BY mv.created_at DESC, mv.id DESC',
+      `ORDER BY CASE WHEN EXISTS(SELECT 1 FROM scholarships current_service
+        WHERE current_service.id=mv.scholarship_id AND current_service.status='published'
+          AND current_service.deadline>=${TODAY_SQL}) THEN 0 ELSE 1 END,
+        mv.created_at DESC,mv.id DESC`);
     const result = await pool.query(
       `SELECT u.id,u.full_name,u.username,u.avatar_url,u.bio,u.skills,u.experience_role,u.experience_organization,
             u.university,u.major,u.role,u.is_mentor,u.xp_points,u.streak_count,mv.scholarship_id,mv.hourly_rate,mv.calendly_link,mv.qr_payment_url,
-            s.title AS scholarship_name,s.deadline,s.status AS scholarship_status ${scopedFrom}
+            s.title AS scholarship_name,s.deadline,s.status AS scholarship_status ${profileFrom}
             WHERE u.id=$1 AND u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE
               AND ($2::integer IS NULL OR s.status='published')`,
       [mentorId, scholarshipId],
@@ -245,14 +270,18 @@ exports.getMentorDetail = async (req, res) => {
       `SELECT mr.id,mr.rating,mr.comment,mr.created_at,
             u.full_name AS mentee_name,u.avatar_url AS mentee_avatar FROM mentor_reviews mr
             JOIN users u ON u.id=mr.mentee_id JOIN mentee_applications ma ON ma.id=mr.application_id
-            WHERE mr.mentor_id=$1 AND ($2::integer IS NULL OR ma.scholarship_id=$2)
+            WHERE mr.mentor_id=$1 AND ma.status='completed'
+              AND ma.mentor_id=mr.mentor_id AND ma.mentee_id=mr.mentee_id
+              AND ($2::integer IS NULL OR ma.scholarship_id=$2)
             ORDER BY mr.created_at DESC,mr.id DESC LIMIT 100`,
       [mentorId, scholarshipId],
     );
     const aggregate = await pool.query(
       `SELECT ROUND(AVG(mr.rating)::numeric,1) AS avg_rating,COUNT(*)::int AS total_reviews
             FROM mentor_reviews mr JOIN mentee_applications ma ON ma.id=mr.application_id
-            WHERE mr.mentor_id=$1 AND ($2::integer IS NULL OR ma.scholarship_id=$2)`,
+            WHERE mr.mentor_id=$1 AND ma.status='completed'
+              AND ma.mentor_id=mr.mentor_id AND ma.mentee_id=mr.mentee_id
+              AND ($2::integer IS NULL OR ma.scholarship_id=$2)`,
       [mentorId, scholarshipId],
     );
     return res.json({

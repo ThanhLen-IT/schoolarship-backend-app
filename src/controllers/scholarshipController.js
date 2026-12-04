@@ -1,3 +1,5 @@
+const {normalizeHomeSlot,respondHomeError}=require('../utils/homeFeatured');
+const {TODAY_SQL}=require('../utils/scholarshipLifecycle');
 const {canonical}=require('../utils/scholarshipTaxonomy');
 const pool = require("../config/db");
 const { normalizeOfficialUrl } = require("../utils/officialUrl");
@@ -71,6 +73,18 @@ async function statusChangeConflict(id, res, action) {
 // 1. MOBILE APP - LẤY DANH SÁCH HỌC BỔNG ĐÃ CÔNG KHAI
 // GET /api/scholarships
 // ======================================================
+
+exports.getFeaturedScholarships = async (req, res) => {
+  try {
+    const result=await pool.query(`SELECT * FROM scholarships WHERE home_featured_order IS NOT NULL
+      AND status='published' AND deadline>=${TODAY_SQL} ORDER BY home_featured_order,id LIMIT 5`);
+    res.set('Cache-Control','no-store');
+    res.json({success:true,data:result.rows.map(toPublicScholarship)});
+  } catch(error) {
+    req.logError?.(error);
+    res.status(500).json({success:false,message:'Không thể tải học bổng nổi bật.'});
+  }
+};
 
 exports.getScholarships = async (req, res) => {
   try {
@@ -360,6 +374,8 @@ exports.createScholarship = async (req, res) => {
   }
 
   try {
+    if (req.body.home_featured_order !== undefined && normalizeHomeSlot(req.body.home_featured_order) !== null)
+      throw Object.assign(new Error('Duyệt học bổng trước khi chọn vị trí banner Home.'), {status:400});
     const normalizedStudyLevels =
       study_levels === undefined
         ? ["unknown"]
@@ -427,6 +443,7 @@ exports.createScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (respondHomeError(res, err)) return;
     if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
@@ -488,6 +505,7 @@ exports.updateScholarship = async (req, res) => {
     continent: "continent",
     type: "type",
     program_type: "program_type",
+    home_featured_order: "home_featured_order",
     deadline: "deadline",
     description: "description",
     requirements: "requirements",
@@ -526,7 +544,9 @@ exports.updateScholarship = async (req, res) => {
 
       let value = body[key];
 
-      if (['country','continent','type','program_type'].includes(key)) {
+      if (key === 'home_featured_order') {
+        value=normalizeHomeSlot(value);
+      } else if (['country','continent','type','program_type'].includes(key)) {
         value=canonical(key,value,{strict:['type','program_type'].includes(key)});
       } else if (key === "title") {
         value = normalizeText(value);
@@ -615,6 +635,7 @@ exports.updateScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (respondHomeError(res, err)) return;
     if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
 
     if (err.code === "23505") {
@@ -668,6 +689,7 @@ exports.approveScholarship = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
+    if (respondHomeError(res, err)) return;
     if (await respondDuplicate(res, pool, err, { id: req.params?.id, officialUrl: req.body?.official_url, cycle: req.body?.scholarship_cycle })) return;
     return res.status(500).json({
       success: false, message: "Không thể duyệt học bổng."
