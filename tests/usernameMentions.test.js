@@ -22,7 +22,7 @@ test('username changes, discovery and mentions over real HTTP/PostgreSQL', { tim
   await db.exec(await fs.readFile(path.join(__dirname, 'fixtures/database-v1-schema.sql'), 'utf8'));
   await db.exec('SET search_path TO public');
   for (const name of ['20261110_midterm_mentor_ranking.sql', '20261111_mobile_completion.sql',
-    '20261201_post_mentions.sql', '20261201_post_mentions.sql', '20261203_admin_community_realtime.sql']) {
+    '20261201_post_mentions.sql', '20261201_post_mentions.sql', '20261203_admin_community_realtime.sql', '20261204_mobile_api_completion.sql']) {
     await db.exec(await fs.readFile(path.join(__dirname, '../migrations', name), 'utf8'));
   }
   const pool = { query: (sql, params) => db.query(sql, params),

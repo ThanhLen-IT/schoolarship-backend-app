@@ -16,6 +16,12 @@ const {
 router.get("/filters", require("../controllers/mobileController").filters);
 router.get("/", scholarshipController.getScholarships);
 
+const completion = require('../controllers/mobileCompletionController');
+router.get('/:id/comments', completion.scholarshipComments);
+router.post('/:id/comments', verifyToken, completion.writeScholarshipComment);
+router.patch('/:id/comments/:commentId', verifyToken, completion.writeScholarshipComment);
+router.delete('/:id/comments/:commentId', verifyToken, completion.writeScholarshipComment);
+
 // Chỉ xem chi tiết học bổng đã công khai
 router.get("/:id", scholarshipController.getScholarshipById);
 

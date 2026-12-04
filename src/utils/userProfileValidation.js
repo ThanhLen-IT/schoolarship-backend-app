@@ -43,7 +43,7 @@ function validateProfileInput(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new InputError('Thông tin hồ sơ không hợp lệ.');
   }
-  const allowed = new Set(['full_name', 'username', 'university', 'major', 'bio', 'skills', 'avatar_url']);
+  const allowed = new Set(['full_name', 'username', 'university', 'major', 'bio', 'skills', 'avatar_url', 'phone', 'birth_date', 'experience_role', 'experience_organization']);
   for (const key of Object.keys(input)) {
     if (!allowed.has(key)) throw new InputError('Trường hồ sơ không được phép cập nhật: ' + key);
   }
@@ -61,6 +61,22 @@ function validateProfileInput(input) {
       updated.major = checkOptionalText(val, 'Ngành học', 150);
     } else if (key === 'bio') {
       updated.bio = checkOptionalText(val, 'Tiểu sử', 3000);
+    } else if (key === 'phone') {
+      const phone = checkOptionalText(val, 'Số điện thoại', 25);
+      if (phone !== null && (!/^\+?[0-9 ()-]{7,25}$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15)) throw new InputError('Số điện thoại không hợp lệ.');
+      updated.phone = phone;
+    } else if (key === 'birth_date') {
+      const date = checkOptionalText(val, 'Ngày sinh', 10);
+      if (date !== null) {
+        const parsed = new Date(date + 'T00:00:00Z');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) ||
+            parsed.toISOString().slice(0,10) !== date || date < '1900-01-01' || date > new Date().toISOString().slice(0,10)) {
+          throw new InputError('Ngày sinh phải có dạng YYYY-MM-DD, từ năm 1900 đến hiện tại.');
+        }
+      }
+      updated.birth_date = date;
+    } else if (key === 'experience_role' || key === 'experience_organization') {
+      updated[key] = checkOptionalText(val, 'Kinh nghiệm', 150);
     } else if (key === 'avatar_url') {
       updated.avatar_url = normalizeImageUrl(val);
     } else if (key === 'skills') {

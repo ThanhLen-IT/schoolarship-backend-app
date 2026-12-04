@@ -255,6 +255,7 @@ exports.updateApplicationProgress = async (req, res) => {
   const id = idOrNull(req.params.id);
   const action = req.body?.action;
   const rules = {
+    cancel: { previous: 'pending', next: 'cancelled', actor: 'mentee_id' },
     accept: { previous: 'pending', next: 'accepted', actor: 'mentor_id' },
     reject: { previous: 'pending', next: 'rejected', actor: 'mentor_id' },
     start: { previous: 'accepted', next: 'in_progress', actor: 'mentor_id' },

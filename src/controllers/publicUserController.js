@@ -2,7 +2,7 @@ const pool = require('../config/db');
 const { normalizeUsername } = require('../utils/userProfileValidation');
 
 // Public profile fields only. Never return email, password hashes or reset tokens.
-const fields = 'id, username, full_name, avatar_url, university, major, bio, skills, role, is_mentor';
+const fields = 'id, username, full_name, avatar_url, university, major, bio, skills, role, is_mentor, experience_role, experience_organization';
 
 exports.search = async (req, res) => {
   const { q = '', page = '1', limit = '20' } = req.query;
@@ -38,7 +38,13 @@ async function profile(req, res, column, value) {
     const result = await pool.query('SELECT ' + fields + ' FROM users WHERE ' + column +
       ' = $1 AND is_active = TRUE', [value]);
     if (!result.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
-    return res.json({ success: true, data: result.rows[0] });
+    const state = await pool.query(`SELECT
+      (SELECT COUNT(*)::int FROM user_follows f JOIN users u ON u.id=f.follower_id WHERE f.followed_id=$1 AND u.is_active) AS follower_count,
+      (SELECT COUNT(*)::int FROM user_follows f JOIN users u ON u.id=f.followed_id WHERE f.follower_id=$1 AND u.is_active) AS following_count,
+      (SELECT COUNT(*)::int FROM posts p LEFT JOIN scholarships s ON s.id=p.scholarship_id WHERE p.author_id=$1 AND p.moderation_status='published' AND (p.scholarship_id IS NULL OR s.status='published')) AS post_count,
+      EXISTS(SELECT 1 FROM user_follows WHERE follower_id=$2 AND followed_id=$1) AS is_following`, [result.rows[0].id, req.user.id]);
+    res.set('Cache-Control','private, no-store');
+    return res.json({ success: true, data: {...result.rows[0],...state.rows[0]} });
   } catch (error) {
     req.logError?.(error);
     return res.status(500).json({ success: false, message: 'Không thể tải hồ sơ.' });

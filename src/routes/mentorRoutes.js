@@ -9,6 +9,9 @@ const { uploadEvidence } = require('../middlewares/uploadMiddleware');
 router.get('/', mentorController.getMentors);
 
 // Static route must come before /:id.
+const completion = require('../controllers/mobileCompletionController');
+router.get('/services/mine', verifyToken, completion.services);
+router.patch('/services/:id', verifyToken, completion.editService);
 router.get('/ranking', mentorRankingController.getRanking);
 
 // 2. Tuyến đường tĩnh: Kiểm tra trạng thái duyệt Mentor của user hiện tại (Phải đặt TRƯỚC /:id)
