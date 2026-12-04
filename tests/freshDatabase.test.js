@@ -60,7 +60,7 @@ test('fresh initialization creates only one hashed admin, all business tables em
   const cols = (await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='scholarships'")).rows.map(r => r.column_name);
   assert.ok(cols.includes('source_url') && cols.includes('official_url'));
   assert.ok(!cols.includes('application_link'));
-  const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'users'")).rows;
+  const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'users' AND tablename<>'scholarship_filter_aliases'")).rows;
   for (const { tablename } of tables) assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM public.' + tablename)).rows[0].n, 0, tablename);
   await assert.rejects(initializeFreshDatabase(client, { database: 'postgres', fields }), /DB đã có/);
   assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM public.users')).rows[0].n, 1);

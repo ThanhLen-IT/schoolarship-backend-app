@@ -63,7 +63,7 @@ function createAiReviewService({ db, config = getAiConfig, generate = generateRe
   }
 
   async function enqueueFiltered({ filters = {}, limit = 200, adminId }) {
-    const allowed = ['search', 'status', 'continent', 'country', 'type', 'study_level',
+    const allowed = ['search', 'status', 'continent', 'country', 'type', 'program_type', 'study_level',
       'deadline_from', 'deadline_to', 'major', 'source_name', 'ai_filter', 'sort', 'availability'];
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500 ||
         !filters || typeof filters !== 'object' || Array.isArray(filters) ||

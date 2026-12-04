@@ -12,6 +12,7 @@ test('admin source filters and AI batches work across pages with a stable bounde
   await db.exec(await fs.readFile(path.join(__dirname, 'fixtures/database-v1-schema.sql'), 'utf8'));
   await db.exec(await fs.readFile(path.join(__dirname, '../migrations/20261130_scholarship_ai_reviews.sql'), 'utf8'));
   await db.exec('SET search_path TO public');
+  await db.exec(await fs.readFile(path.join(__dirname, '../migrations/20261204_scholarship_filter_taxonomy.sql'), 'utf8'));
   const pool = { query: (sql, args) => db.query(sql, args),
     connect: async () => ({ query: (sql, args) => db.query(sql, args), release() {} }) };
   const dbKey = require.resolve('../src/config/db');

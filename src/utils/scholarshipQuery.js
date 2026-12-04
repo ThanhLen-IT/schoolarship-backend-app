@@ -1,3 +1,4 @@
+const {canonical,fold}=require('./scholarshipTaxonomy');
 const { availabilityCondition } = require('./scholarshipLifecycle');
 const ALLOWED_STATUSES = ["pending", "published", "rejected", "archived"];
 
@@ -71,11 +72,11 @@ function buildFilters(queryParams, publicOnly = false) {
   const search = normalizeText(queryParams.search);
 
   if (search) {
-    params.push(`%${search}%`);
+    params.push(`%${fold(search)}%`);
 
     conditions.push(
-      `(title ILIKE $${params.length}
-              OR organization ILIKE $${params.length})`,
+      `(scholarship_fold(title) ILIKE $${params.length}
+              OR scholarship_fold(organization) ILIKE $${params.length})`,
     );
   }
 
@@ -89,25 +90,29 @@ function buildFilters(queryParams, publicOnly = false) {
   const continent = normalizeText(queryParams.continent);
 
   if (continent) {
-    addCondition("continent = ?", continent);
+    addCondition("scholarship_fold(scholarship_filter_value('continent',continent)) = ?", fold(canonical('continent',continent)));
   }
 
   // Lọc theo quốc gia
   const country = normalizeText(queryParams.country);
 
   if (country) {
-    addCondition("country = ?", country);
+    addCondition("scholarship_fold(scholarship_filter_value('country',country)) = ?", fold(canonical('country',country)));
   }
 
   // Lọc theo loại học bổng
   const type = normalizeText(queryParams.type);
 
   if (type) {
-    addCondition("type = ?", type);
+    addCondition("CASE WHEN scholarship_filter_value('type',type) IN ('full','partial','tuition','other','unknown') THEN scholarship_filter_value('type',type) ELSE 'unknown' END = ?", canonical('type',type,{strict:true}));
   }
 
+  const program = normalizeText(queryParams.program_type);
+  if(program) addCondition("COALESCE(program_type,'unknown') = ?", canonical('program_type',program,{strict:true}));
+
   // Lọc theo bậc học
-  const studyLevel = normalizeText(queryParams.study_level);
+  const rawLevel = normalizeText(queryParams.study_level);
+  const studyLevel = rawLevel ? require('./scholarshipContent').normalizeStudyLevels([rawLevel])[0] : null;
 
   if (studyLevel) {
     if (!ALLOWED_STUDY_LEVELS.includes(studyLevel.toLowerCase())) {
@@ -142,7 +147,7 @@ function buildFilters(queryParams, publicOnly = false) {
   const major = normalizeText(queryParams.major);
 
   if (major) {
-    addCondition(`? = ANY(COALESCE(majors, ARRAY[]::TEXT[]))`, major);
+    addCondition(`EXISTS(SELECT 1 FROM unnest(COALESCE(majors, ARRAY[]::TEXT[])) m WHERE scholarship_fold(scholarship_filter_value('major',m)) IN (?, 'all_fields'))`, fold(require('./scholarshipMajors').canonicalMajor(major)));
   }
 
   // Admin can focus on exceptions across the entire result set, not only a page.
