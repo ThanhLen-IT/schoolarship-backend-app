@@ -218,6 +218,7 @@ exports.closeAccount = async (req, res) => {
     await client.query(
       `UPDATE users SET is_active=FALSE,closed_at=NOW(),is_mentor=FALSE,role='user',email=$2,full_name='Tài khoản đã đóng',
    username=NULL,password_hash=$3,avatar_url=NULL,bio=NULL,skills=NULL,university=NULL,major=NULL,
+   phone=NULL,birth_date=NULL,experience_role=NULL,experience_organization=NULL,
    reset_password_token=NULL,reset_password_expires=NULL,updated_at=NOW() WHERE id=$1`,
       [req.user.id, `deleted-${randomUUID()}@deleted.invalid`, replacement],
     );

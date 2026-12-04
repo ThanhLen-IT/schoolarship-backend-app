@@ -1,5 +1,5 @@
 const pool = require("../config/db");
-const { normalizeUsername, checkOptionalText } = require("../utils/userProfileValidation");
+const { normalizeUsername, checkOptionalText, validateProfileInput } = require("../utils/userProfileValidation");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { randomBytes, createHash } = require("crypto");
@@ -20,8 +20,9 @@ exports.register = async (req, res) => {
     });
   }
 
-  let fields;
+  let fields, contact;
   try {
+    contact = validateProfileInput({phone:req.body.phone ?? null,birth_date:req.body.birth_date ?? null});
     fields = {
       email: email.trim().toLowerCase(),
       full_name: checkOptionalText(full_name, "Họ tên", 100, false),
@@ -46,10 +47,10 @@ exports.register = async (req, res) => {
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const inserted = await pool.query(
-      `INSERT INTO users (email, password_hash, full_name, university, major, username, role)
-       VALUES ($1, $2, $3, $4, $5, $6, 'user')
-       RETURNING id, email, username, full_name, university, major, role, is_mentor, created_at`,
-      [fields.email, passwordHash, fields.full_name, fields.university, fields.major, fields.username]
+      `INSERT INTO users (email, password_hash, full_name, university, major, username, phone, birth_date, role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'user')
+       RETURNING id, email, username, full_name, university, major, phone, birth_date, role, is_mentor, created_at`,
+      [fields.email, passwordHash, fields.full_name, fields.university, fields.major, fields.username, contact.phone, contact.birth_date]
     );
     const user = inserted.rows[0];
     const token = jwt.sign(
@@ -287,6 +288,7 @@ exports.getMe = async (req, res) => {
                 university,
                 major,
                 skills,
+                phone, birth_date, experience_role, experience_organization,
                 avatar_url,
                 bio,
                 role,
@@ -294,6 +296,9 @@ exports.getMe = async (req, res) => {
                 is_active,
                 xp_points,
                 streak_count,
+                (SELECT COUNT(*)::int FROM user_follows f JOIN users a ON a.id=f.follower_id WHERE f.followed_id=users.id AND a.is_active) AS follower_count,
+                (SELECT COUNT(*)::int FROM user_follows f JOIN users a ON a.id=f.followed_id WHERE f.follower_id=users.id AND a.is_active) AS following_count,
+                (SELECT COUNT(*)::int FROM posts p WHERE p.author_id=users.id AND p.moderation_status='published') AS post_count,
                 created_at
              FROM users
              WHERE id = $1`,

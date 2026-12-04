@@ -28,6 +28,7 @@ test(
       "20261111_mobile_completion.sql",
       "20261202_mentoring_outcome_submissions.sql",
       "20261203_admin_community_realtime.sql",
+      "20261204_mobile_api_completion.sql",
     ])
       await db.exec(
         await fs.readFile(

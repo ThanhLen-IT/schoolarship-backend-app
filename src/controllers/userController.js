@@ -19,7 +19,7 @@ exports.updateProfile = async (req, res) => {
         const sql = 'UPDATE users SET ' + columns.join(', ') +
             ', updated_at = NOW() WHERE id = $' + values.length +
             ' RETURNING id, email, username, full_name, university, major, bio, skills, ' +
-            'avatar_url, role, is_mentor, is_active, updated_at';
+            'avatar_url, phone, birth_date, experience_role, experience_organization, role, is_mentor, is_active, updated_at';
         const result = await pool.query(sql, values);
         if (!result.rows.length) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng!' });

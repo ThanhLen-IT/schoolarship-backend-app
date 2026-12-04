@@ -40,7 +40,16 @@ const postFields =
   'u.avatar_url AS author_avatar, u.role AS author_role, ' +
   's.title AS scholarship_title, ' + mentionFields;
 
+function viewerFields(req) {
+  const viewer = Number(req.user?.id);
+  if (!Number.isSafeInteger(viewer) || viewer < 1) return postFields + ', FALSE AS is_saved, FALSE AS is_liked';
+  // Only a server-verified integer can be interpolated here.
+  return postFields + `, EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post_id=p.id AND sp.user_id=${viewer}) AS is_saved,
+    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id=p.id AND pl.user_id=${viewer}) AS is_liked`;
+}
+
 exports.getPosts = async (req, res) => {
+  if(req.user) res.set('Cache-Control','private, no-store');
   const paging = pagination(req.query);
   if (!paging) return res.status(400).json({ success: false, message: 'page/limit không hợp lệ.' });
 
@@ -67,7 +76,7 @@ exports.getPosts = async (req, res) => {
   try {
     const totalResult = await pool.query('SELECT COUNT(*)::int AS total ' + filter, params);
     const data = await pool.query(
-      'SELECT ' + postFields + filter + ' ORDER BY p.created_at DESC, p.id DESC ' +
+      'SELECT ' + viewerFields(req) + filter + ' ORDER BY p.created_at DESC, p.id DESC ' +
       ' LIMIT $' + (params.length + 1) + ' OFFSET $' + (params.length + 2),
       [...params, paging.limit, paging.offset]
     );
@@ -83,11 +92,12 @@ exports.getPosts = async (req, res) => {
 };
 
 exports.getPostById = async (req, res) => {
+  if(req.user) res.set('Cache-Control','private, no-store');
   const id = positiveId(req.params.id);
   if (!id) return res.status(400).json({ success: false, message: 'ID bài viết không hợp lệ!' });
   try {
     const result = await pool.query(
-      'SELECT ' + postFields + visiblePostJoin + ' AND p.id = $1', [id]
+      'SELECT ' + viewerFields(req) + visiblePostJoin + ' AND p.id = $1', [id]
     );
     if (!result.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy bài viết!' });
     return res.json({ success: true, data: result.rows[0] });
@@ -211,9 +221,9 @@ exports.getComments = async (req, res) => {
     const post = await pool.query('SELECT p.id ' + visiblePostJoin + ' AND p.id = $1', [postId]);
     if (!post.rows.length) return res.status(404).json({ success: false, message: 'Không tìm thấy bài viết!' });
     const [count, result] = await Promise.all([
-      pool.query('SELECT COUNT(*)::int AS total FROM comments c JOIN users u ON u.id=c.user_id WHERE post_id = $1 AND u.is_active', [postId]),
+      pool.query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER(WHERE c.deleted_at IS NULL)::int AS comment_count FROM comments c JOIN users u ON u.id=c.user_id WHERE post_id = $1 AND u.is_active', [postId]),
       pool.query(
-        'SELECT c.*, u.full_name AS user_name, u.username AS user_username, ' +
+        'SELECT c.id,c.post_id,c.user_id,c.parent_id,c.created_at,c.updated_at,c.deleted_at, CASE WHEN c.deleted_at IS NULL THEN c.content ELSE \'[Bình luận đã xóa]\' END AS content, u.full_name AS user_name, u.username AS user_username, ' +
         'u.avatar_url AS user_avatar, u.role AS user_role ' +
         'FROM comments c JOIN users u ON c.user_id = u.id ' +
         'WHERE c.post_id = $1 AND u.is_active ORDER BY c.created_at ASC, c.id ASC ' +
@@ -223,7 +233,7 @@ exports.getComments = async (req, res) => {
     ]);
     return res.json({
       success: true, page: paging.page, limit: paging.limit,
-      total: count.rows[0].total,
+      total: count.rows[0].total, comment_count: count.rows[0].comment_count,
       totalPages: Math.ceil(count.rows[0].total / paging.limit), data: result.rows
     });
   } catch (err) {
@@ -256,7 +266,7 @@ exports.addComment = async (req, res) => {
         [postId, req.user.id, parentId, content.trim()]
       );
       const updated = await client.query(
-        'UPDATE posts SET comment_count = (SELECT COUNT(*)::int FROM comments WHERE post_id = $1) ' +
+        'UPDATE posts SET comment_count = (SELECT COUNT(*)::int FROM comments WHERE post_id = $1 AND deleted_at IS NULL) ' +
         'WHERE id = $1 RETURNING comment_count', [postId]
       );
       return {
@@ -280,6 +290,6 @@ exports.myPosts = async (req,res) => {
  const p=pagination(req.query);
  if(!p) return res.status(400).json({success:false,message:'Phân trang không hợp lệ.'});
  const count=await pool.query('SELECT COUNT(*)::int AS total FROM posts WHERE author_id=$1',[req.user.id]);
- const rows=await pool.query('SELECT id,title,content,moderation_status,moderation_reason,created_at FROM posts WHERE author_id=$1 ORDER BY id DESC LIMIT $2 OFFSET $3',[req.user.id,p.limit,p.offset]);
+ const rows=await pool.query('SELECT id,author_id,scholarship_id,image_url,title,content,moderation_status,moderation_reason,created_at FROM posts WHERE author_id=$1 ORDER BY id DESC LIMIT $2 OFFSET $3',[req.user.id,p.limit,p.offset]);
  res.json({success:true,...p,total:count.rows[0].total,totalPages:Math.ceil(count.rows[0].total/p.limit),data:rows.rows});
 };
