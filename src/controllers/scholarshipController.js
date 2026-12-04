@@ -1,3 +1,4 @@
+const {canonical}=require('../utils/scholarshipTaxonomy');
 const pool = require("../config/db");
 const { normalizeOfficialUrl } = require("../utils/officialUrl");
 const { normalizeScholarshipCycle } = require('../utils/scholarshipCycle');
@@ -390,22 +391,23 @@ exports.createScholarship = async (req, res) => {
                 source_name,
                 content_html,
                 scholarship_cycle,
+                program_type,
                 status,
                 created_at,
                 updated_at
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9,
-                $10, $11, $12, $13, $14, $15, $16, $17,
+                $10, $11, $12, $13, $14, $15, $16, $17, $18,
                 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             )
             RETURNING *`,
       [
         String(title).trim(),
         normalizeText(organization),
-        normalizeText(country),
-        normalizeText(continent),
-        normalizeText(type),
+        canonical("country",country),
+        canonical("continent",continent),
+        canonical("type",type,{strict:true}),
         deadline || null,
         normalizeText(description),
         normalizeText(requirements),
@@ -418,6 +420,7 @@ exports.createScholarship = async (req, res) => {
         normalizeText(source_name),
         sanitizeScholarshipHtml(content_html, source_url),
         normalizeScholarshipCycle(scholarship_cycle),
+        canonical("program_type",req.body.program_type,{strict:true}),
       ],
     );
 
@@ -487,6 +490,7 @@ exports.updateScholarship = async (req, res) => {
     country: "country",
     continent: "continent",
     type: "type",
+    program_type: "program_type",
     deadline: "deadline",
     description: "description",
     requirements: "requirements",
@@ -525,7 +529,9 @@ exports.updateScholarship = async (req, res) => {
 
       let value = body[key];
 
-      if (key === "title") {
+      if (['country','continent','type','program_type'].includes(key)) {
+        value=canonical(key,value,{strict:['type','program_type'].includes(key)});
+      } else if (key === "title") {
         value = normalizeText(value);
 
         if (!value) {

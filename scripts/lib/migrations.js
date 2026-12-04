@@ -17,6 +17,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261203_publication_official_url.sql',
   '20261203_admin_community_realtime.sql',
   '20261204_mobile_api_completion.sql',
+  '20261204_scholarship_filter_taxonomy.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {

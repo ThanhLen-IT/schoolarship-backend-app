@@ -11,6 +11,7 @@ function loadController(relativePath, dependencies) {
   const sandbox = {
     require(name) {
       if (Object.prototype.hasOwnProperty.call(dependencies, name)) return dependencies[name];
+      if(name==='../utils/scholarshipTaxonomy')return require('../src/utils/scholarshipTaxonomy');
       throw new Error('Missing test mock: ' + name);
     },
     module: mod, exports: mod.exports,
@@ -58,7 +59,7 @@ test('deadline_from and deadline_to use parameterized inclusive SQL', async () =
   assert.ok(calls[0].params.includes('2026-11-10'));
   assert.ok(calls[0].params.includes('2026-12-31'));
   assert.ok(calls[0].params.includes('master'));
-  assert.ok(calls[0].params.includes('Japan'));
+  assert.ok(calls[0].params.includes('japan'));
 });
 
 test('invalid/reversed deadline range rejected with 400 before SQL', async () => {

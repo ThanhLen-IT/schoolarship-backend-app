@@ -33,7 +33,15 @@ exports.filters = async (req, res) => {
   ARRAY(SELECT DISTINCT type FROM scholarships WHERE status='published' AND type IS NOT NULL AND btrim(type)<>'' ORDER BY type) AS types,
   ARRAY(SELECT DISTINCT x FROM scholarships, unnest(majors) x WHERE status='published' AND btrim(x)<>'' ORDER BY x) AS majors,
   ARRAY(SELECT DISTINCT x FROM scholarships, unnest(study_levels) x WHERE status='published' AND x IN ('bachelor','master','doctoral','all','other','unknown') ORDER BY x) AS study_levels`);
-  res.json({ success: true, data: result.rows[0] });
+  const tax=require('../utils/scholarshipTaxonomy');
+  const data=result.rows[0];
+  data.countries=[...new Set(data.countries.map(v=>tax.canonical('country',v)))];
+  data.majors=[...new Map(data.majors.map(v=>[tax.fold(v),v.trim()])).values()];
+  data.types=tax.fundingOptions.map(v=>v.value);
+  data.program_types=tax.programOptions.map(v=>v.value);
+  data.type_options=tax.fundingOptions; data.program_options=tax.programOptions;
+  data.country_options=data.countries.map(value=>tax.countryOptions.find(v=>v.value===value)||{value,label:value});
+  res.json({ success: true, data });
 };
 exports.conversations = async (req, res) => {
   const { page, limit, offset } = paging(req.query);

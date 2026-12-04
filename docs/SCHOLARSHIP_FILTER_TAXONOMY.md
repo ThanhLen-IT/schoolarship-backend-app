@@ -1,0 +1,37 @@
+# Chuẩn hóa danh mục và lọc học bổng
+
+Hai trường độc lập:
+
+| Trường | Mã API/DB | Nhãn |
+|---|---|---|
+| type (mức tài trợ) | full, partial, tuition, other, unknown | Toàn phần, Bán phần, Toàn bộ học phí, Khác, Chưa xác định |
+| program_type | degree, exchange, short_course, research, other, unknown | Học lấy bằng, Trao đổi ngắn hạn, Khóa học ngắn hạn, Nghiên cứu / fellowship, Khác, Chưa xác định |
+
+Bậc học giữ riêng bachelor/master/doctoral/all/other/unknown. Không suy ra chương trình từ bậc other; không suy ra mức tài trợ từ chữ exchange. Thiếu giá trị được lọc bằng unknown; không tự gán toàn phần hoặc học lấy bằng.
+
+Backend nhận alias danh mục Anh/Việt, không phân biệt hoa/thường và dấu, kể cả dữ liệu cũ chưa backfill. Mã ISO hai chữ viết hoa được nhận diện riêng: MY là Malaysia, Mỹ/my là United States. Tìm tiêu đề/tổ chức và lọc ngành bỏ qua hoa/thường/dấu, nhưng không tự dịch toàn bộ tiêu đề hoặc mọi tên ngành Anh/Việt. Các ngành chỉ khác cách viết được gom lựa chọn, không suy đoán các ngành có nghĩa khác nhau.
+
+GET /api/scholarships/filters giữ các mảng cũ để tương thích, bổ sung type_options/program_options/country_options gồm value và label; danh mục mức tài trợ/chương trình luôn đầy đủ dù chưa có bài thuộc nhóm đó. GET danh sách và chi tiết trả country_label/funding_label/program_label cho giao diện. Country lưu tên chuẩn tiếng Anh, hiển thị nhãn tiếng Việt. API tạo/sửa admin chuẩn hóa danh mục khi lưu; program_type được chọn bằng dropdown riêng trong webadmin. AI hiện vẫn đề xuất mức tài trợ (type), không tự suy đoán chương trình mới.
+
+## Triển khai và dữ liệu đang duyệt
+
+Sao lưu DB. Cập nhật backend, chạy `npm run migrate:mobile`, restart rồi cập nhật webadmin/Android. Migration thêm program_type, bảng alias tham chiếu và các hàm lọc; **không tự đổi các học bổng đang có**.
+
+Xem trước dữ liệu cũ:
+
+```bash
+npm run normalize:scholarships
+```
+
+Lệnh chỉ đọc và rollback, in giá trị trước/đề xuất/cảnh báo. Có thể lưu kết quả ra tệp riêng để xem. Khi đã xem xong và muốn áp dụng:
+
+```bash
+npm run backup:db
+npm run normalize:scholarships -- --apply
+```
+
+Chỉ sửa metadata country/continent/type/program_type được nhận diện. Legacy type=Exchange được chuyển sang program_type=exchange và để mức tài trợ null; không đoán học bổng toàn phần. Không sửa tiêu đề/nội dung gốc, trạng thái duyệt, hạn nộp hoặc tài khoản. Type lạ được cảnh báo, không tự biến thành other. Khi áp dụng, khóa bản ghi trong transaction và đánh dấu các đề xuất AI completed của bài thay đổi là stale để admin phân tích lại. Nếu đang duyệt, nên chốt đợt duyệt rồi mới áp dụng backfill; chức năng lọc alias vẫn hoạt động trước đó.
+
+Program_type chưa có trong dữ liệu sẽ hiện Chưa xác định cho đến khi admin chọn. Nguồn crawler không được gán exchange chỉ vì nằm trong một trang kết quả tìm kiếm. Seed demo gắn học bổng thật cũng không thay metadata này.
+
+Android giữ phong cách bộ lọc gốc, bổ sung ô Chương trình cùng kiểu nút, tách Mức tài trợ và dùng mã API độc lập. Chưa thử E2E trên thiết bị với EC2; dùng test HTTP/PostgreSQL và UI mock để kiểm tra hợp đồng dữ liệu.

@@ -29,6 +29,7 @@ test(
       "20261202_mentoring_outcome_submissions.sql",
       "20261203_admin_community_realtime.sql",
       "20261204_mobile_api_completion.sql",
+      "20261204_scholarship_filter_taxonomy.sql",
     ])
       await db.exec(
         await fs.readFile(
@@ -136,11 +137,12 @@ test(
       return { status: response.status, body: await response.json() };
     }
     let application, conversation, message, avatar;
-    await t.test("filter values come only from published records", async () => {
+    await t.test("country/major filters use published records and funding/program catalogs remain available", async () => {
       const r = await api("/api/scholarships/filters");
       assert.equal(r.status, 200);
       assert.deepEqual(r.body.data.countries, ["Testland"]);
-      assert.deepEqual(r.body.data.types, ["full"]);
+      assert.deepEqual(r.body.data.types, ["full", "partial", "tuition", "other", "unknown"]);
+      assert.ok(r.body.data.program_types.includes("exchange"));
       assert.deepEqual(r.body.data.majors, ["Networks"]);
     });
     await t.test(

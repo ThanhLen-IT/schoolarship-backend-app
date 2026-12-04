@@ -35,6 +35,7 @@ async function initializeFreshDatabase(client, { database, fields }) {
     const admin = await createAdmin(client, validated);
     const tables = (await client.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")).rows;
     for (const { tablename } of tables) {
+      if(tablename==='scholarship_filter_aliases') continue; // Static reference dictionary, not business records.
       const quoted = '"' + tablename.replaceAll('"', '""') + '"';
       const count = Number((await client.query('SELECT COUNT(*) AS n FROM public.' + quoted)).rows[0].n);
       if (count !== (tablename === 'users' ? 1 : 0)) throw new Error('DB mới không đúng trạng thái: chỉ có một admin, các bảng khác trống.');

@@ -1,3 +1,4 @@
+const {canonical}=require('./scholarshipTaxonomy');
 const { countries } = require('../data/country-continents.json');
 const compact = (value) =>
   String(value || '')
@@ -37,7 +38,7 @@ for (const row of countries) {
 }
 function resolveCountry(value) {
   return typeof value === 'string'
-    ? countryNames.get(key(value)) || null
+    ? countryNames.get(key(canonical('country',value))) || null
     : null;
 }
 const continentNames = {
@@ -111,26 +112,12 @@ function destinationEvidence(country, text, title = '') {
     return title;
   return null;
 }
-const fundingAliases = {
-  full: ['full', 'fully funded', 'toàn phần'],
-  partial: ['partial', 'partially funded', 'bán phần'],
-  tuition: [
-    'tuition',
-    'full tuition',
-    'tuition only',
-    'tuition-only',
-    'toàn bộ học phí',
-    'học phí',
-  ],
-  other: ['other', 'khác'],
-};
 function normalizeFundingType(value) {
-  for (const [name, names] of Object.entries(fundingAliases))
-    if (names.some((alias) => key(alias) === key(value))) return name;
-  throw new Error(
-    'Loại tài trợ phải là full, partial, tuition hoặc other; chưa rõ thì để admin kiểm tra.',
-  );
+  const result=canonical('type',value,{strict:true});
+  if(!['full','partial','tuition','other'].includes(result))throw new Error('Chưa rõ mức tài trợ; cần admin kiểm tra.');
+  return result;
 }
+
 function negated(text, start, end = start) {
   const prefix = text
     .slice(Math.max(0, start - 65), start)

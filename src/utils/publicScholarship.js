@@ -1,3 +1,4 @@
+const {canonical,fundingOptions,programOptions,countryOptions}=require('./scholarshipTaxonomy');
 const { lifecycle } = require('./scholarshipLifecycle');
 const { sanitizeScholarshipHtml } = require('./scholarshipContent');
 
@@ -16,6 +17,12 @@ function toPublicScholarship(row) {
   return {
     ...publicData,
     ...lifecycle(row),
+    country:canonical('country',row.country),
+    country_label:countryOptions.find(v=>v.value===canonical('country',row.country))?.label||row.country,
+    type:fundingOptions.some(v=>v.value===canonical('type',row.type)) ? canonical('type',row.type) : null,
+    funding_label:fundingOptions.find(v=>v.value===canonical('type',row.type))?.label||'Chưa xác định',
+    program_type:row.program_type||'unknown',
+    program_label:programOptions.find(v=>v.value===row.program_type)?.label||'Chưa xác định',
     content_html: sanitizeScholarshipHtml(publicData.content_html, publicData.source_url)
   };
 }
