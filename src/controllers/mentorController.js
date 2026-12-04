@@ -192,7 +192,7 @@ exports.getMentors = async (req, res) => {
             params
         );
         const result = await pool.query(
-            `SELECT u.id, u.full_name, u.username, u.avatar_url, u.bio, u.skills, u.university, u.major, u.role, u.is_mentor,
+            `SELECT u.id, u.full_name, u.username, u.avatar_url, u.bio, u.skills, u.experience_role, u.experience_organization, u.university, u.major, u.role, u.is_mentor,
                     mv.hourly_rate, mv.calendly_link, mv.qr_payment_url,
                     s.title AS scholarship_name, ratings.avg_rating,
                     COALESCE(ratings.total_reviews, 0) AS total_reviews
@@ -227,7 +227,7 @@ exports.getMentorDetail = async (req, res) => {
       "AND mv.status = 'approved' AND ($2::integer IS NULL OR mv.scholarship_id=$2)",
     );
     const result = await pool.query(
-      `SELECT u.id,u.full_name,u.username,u.avatar_url,u.bio,u.skills,
+      `SELECT u.id,u.full_name,u.username,u.avatar_url,u.bio,u.skills,u.experience_role,u.experience_organization,
             u.university,u.major,u.role,u.is_mentor,u.xp_points,u.streak_count,mv.scholarship_id,mv.hourly_rate,mv.calendly_link,mv.qr_payment_url,
             s.title AS scholarship_name,s.deadline,s.status AS scholarship_status ${scopedFrom}
             WHERE u.id=$1 AND u.role='mentor' AND u.is_mentor=TRUE AND u.is_active=TRUE

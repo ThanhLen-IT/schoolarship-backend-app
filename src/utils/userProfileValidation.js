@@ -63,7 +63,7 @@ function validateProfileInput(input) {
       updated.bio = checkOptionalText(val, 'Tiểu sử', 3000);
     } else if (key === 'phone') {
       const phone = checkOptionalText(val, 'Số điện thoại', 25);
-      if (phone !== null && !/^\+?[0-9 ()-]{7,25}$/.test(phone)) throw new InputError('Số điện thoại không hợp lệ.');
+      if (phone !== null && (!/^\+?[0-9 ()-]{7,25}$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15)) throw new InputError('Số điện thoại không hợp lệ.');
       updated.phone = phone;
     } else if (key === 'birth_date') {
       const date = checkOptionalText(val, 'Ngày sinh', 10);
