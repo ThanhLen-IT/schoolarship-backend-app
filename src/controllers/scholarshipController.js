@@ -126,7 +126,7 @@ exports.getScholarships = async (req, res) => {
     });
   } catch (err) {
     req.logError?.(err);
-    if (err.message?.includes("không hợp lệ")) {
+    if (err.status === 400 || err.message?.includes("không hợp lệ")) {
       return res.status(400).json({ success: false, message: err.message });
     }
 
@@ -441,6 +441,7 @@ exports.createScholarship = async (req, res) => {
     }
 
     if (
+      err.status === 400 ||
       ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||
@@ -628,6 +629,7 @@ exports.updateScholarship = async (req, res) => {
     }
 
     if (
+      err.status === 400 ||
       ['INVALID_OFFICIAL_URL', 'INVALID_SCHOLARSHIP_CYCLE'].includes(err.code) ||
       err.message.includes("study_levels") ||
       err.message.includes("majors") ||

@@ -22,4 +22,10 @@ test('funding and program aliases are separate; case/accent/country aliases quer
  const unknown=buildFilters({type:'unknown',program_type:'unknown'},true);
  assert.equal((await db.query('SELECT id FROM scholarships '+unknown.whereClause,unknown.params)).rows.length,1);
  assert.throws(()=>buildFilters({program_type:'made up'},true));
+ const dbKey=require.resolve('../src/config/db');require.cache[dbKey]={loaded:true,exports:{query:(sql,args)=>db.query(sql,args)}};
+ const controller=require('../src/controllers/scholarshipController');
+ const response=()=>({statusCode:200,status(code){this.statusCode=code;return this;},json(data){this.body=data;return this;}});
+ const invalid=response();await controller.getScholarships({query:{program_type:'made up'},logError(){}},invalid);assert.equal(invalid.statusCode,400);
+ const edit=response();await controller.updateScholarship({params:{id:'1'},body:{program_type:'made up'},logError(){}},edit);assert.equal(edit.statusCode,400);
+
 });

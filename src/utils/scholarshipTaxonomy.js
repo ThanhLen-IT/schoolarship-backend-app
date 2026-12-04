@@ -26,11 +26,11 @@ for(const c of countries){const canonical=c.names[0];countryCodes.set(c.code,can
 for(const [canonical,names] of Object.entries({Asia:['Châu Á'],Europe:['Châu Âu'],Africa:['Châu Phi'],Oceania:['Châu Đại Dương'],'North America':['Bắc Mỹ','Châu Bắc Mỹ'],'South America':['Nam Mỹ','Châu Nam Mỹ'],Antarctica:['Châu Nam Cực']}))for(const name of [canonical,...names])put('continent',name,canonical);
 function canonical(field,value,{strict=false}={}){
  if(value==null||value==='')return null;
- if(typeof value!=='string')throw Error(field+' phải là chuỗi.');
+ if(typeof value!=='string')throw Object.assign(Error(field+' không hợp lệ: phải là chuỗi.'),{status:400});
  if(field==='country' && /^[A-Z]{2}$/.test(value.trim()) && countryCodes.has(value.trim()))return countryCodes.get(value.trim());
  const result=maps[field]?.get(fold(value));
  if(result)return result;
- if(strict)throw Error(field+' chưa thuộc danh mục chuẩn.');
+ if(strict)throw Object.assign(Error(field+' không hợp lệ: chưa thuộc danh mục chuẩn.'),{status:400});
  return value.trim().replace(/\s+/g,' ');
 }
 const options=rows=>rows.map(([value,label])=>({value,label}));
