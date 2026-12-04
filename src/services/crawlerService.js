@@ -71,26 +71,39 @@ async function runSteps(page, steps = []) {
    5. Truy cập chi tiết & Bóc tách nội dung HTML
    ────────────────────────────────────────────── */
 async function getDetailHtml(page, detailUrl, selector) {
-  try {
-    console.log(`  ➡️ Đang tải chi tiết: ${detailUrl}`);
-    await page.goto(detailUrl, {
-      waitUntil: "domcontentloaded",
-      timeout: 30000,
-    });
-
-    await page.waitForSelector(selector, { timeout: 15000 });
-
-    // Only the actual article, never the surrounding site's UI/profile.
-    const htmlContent = await page.evaluate((sel) => {
-      const element = document.querySelector(sel);
-      return element ? element.outerHTML : "";
-    }, selector);
-
-    if (!htmlContent.trim()) throw new Error('Nội dung chi tiết trống.');
-    return isYboxSource(detailUrl) ? extractYboxArticle(htmlContent) : htmlContent;
-  } catch (e) {
-    console.error(`  ❌ Lỗi tải chi tiết ${detailUrl}:`, e.message);
-    throw e;
+  // Only timeouts get one retry. Never persist an incomplete/empty article.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      console.log(`  ➡️ Đang tải chi tiết (${attempt}/2): ${detailUrl}`);
+      try {
+        const response = await page.goto(detailUrl, {
+          waitUntil: "domcontentloaded", timeout: 30000,
+        });
+        if (response && response.status() >= 400) {
+          throw new Error(`HTTP ${response.status()}`);
+        }
+      } catch (error) {
+        if (error.name !== "TimeoutError") throw error;
+        // Navigation may time out after the article itself has loaded.
+        // Require the final URL to match, avoiding content from the previous page.
+        const loaded = new URL(page.url());
+        const target = new URL(detailUrl);
+        if (loaded.origin !== target.origin || loaded.pathname !== target.pathname) throw error;
+      }
+      await page.waitForSelector(selector, { timeout: 15000 });
+      const html = await page.evaluate(sel => {
+        const element = document.querySelector(sel);
+        return element ? element.outerHTML : "";
+      }, selector);
+      const content = isYboxSource(detailUrl) ? extractYboxArticle(html) : html;
+      if (!content.trim()) throw new Error("Nội dung chi tiết trống.");
+      return content;
+    } catch (error) {
+      console.error(`  ❌ Lỗi tải chi tiết ${detailUrl}:`, error.message);
+      if (attempt === 2 || error.name !== "TimeoutError") throw error;
+      await page.goto("about:blank", { waitUntil: "domcontentloaded", timeout: 5000 });
+      await delay(1500);
+    }
   }
 }
 
@@ -114,6 +127,48 @@ async function crawlScholarships(config) {
   let skipped = 0;
   let listWarning = null;
 
+  const d = config.defaults || {};
+  // Ép kiểu mảng cho study_levels, cú pháp postgres là mảng text
+  const studyLevelsArr = normalizeStudyLevels(d.study_levels ?? d.study_level ?? ["unknown"]);
+
+  async function saveItem(item) {
+    try {
+      const result = await pool.query(
+        `INSERT INTO scholarships (
+                      title, source_url, country, continent, status, source_name, deadline,
+                      study_levels, original_content_html, content_html, ingestion_origin
+                   )
+                   VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, 'crawler')
+                   ON CONFLICT (source_url) DO NOTHING
+                   RETURNING id`,
+        [
+          item.title,
+          item.detailUrl,
+          d.country ?? null,
+          d.continent ?? null,
+          config.sourceName,
+          item.deadline ?? null, // Lưu ngày
+          studyLevelsArr, // PostgreSQL text[]
+          item.html ?? null, // Preserve original source content for Admin review
+          sanitizeScholarshipHtml(item.html, item.detailUrl), // Safe editable HTML
+        ],
+      );
+      if (result.rowCount > 0) saved++;
+      else skipped++;
+    } catch (err) {
+      failed++;
+      console.error(`❌ Lỗi lưu "${item.title}":`, err.message);
+    }
+  }
+
+  async function checkpoint() {
+    await pool.query(
+      `UPDATE scholarship_crawl_logs SET found_count = $1, saved_count = $2,
+       failed_count = $3, skipped_count = $4 WHERE id = $5`,
+      [found, saved, failed, skipped, logId],
+    );
+  }
+
   try {
     console.log(`\n🚀 [${config.key}] Mở ${config.sourceName}...`);
     let items;
@@ -129,6 +184,11 @@ async function crawlScholarships(config) {
 
       // 1. Quét danh sách
       const page = await browser.newPage();
+      await page.setRequestInterception(true);
+      page.on("request", request => {
+        const skip = ["image", "media", "font"].includes(request.resourceType());
+        (skip ? request.abort() : request.continue()).catch(() => {});
+      });
       await page.goto(config.sourceUrl, {
         waitUntil: "networkidle2",
         timeout: 60000,
@@ -157,62 +217,31 @@ async function crawlScholarships(config) {
         skipped += found - items.length;
       }
 
-      // 2. Chui vào từng link lấy HTML Detail
-      if (config.selectors.detailContent) {
-        for (let i = 0; i < items.length; i++) {
+      await checkpoint();
+      // Keep one tab and save each successful detail before navigating away.
+      for (const item of items) {
+        let detailFailed = false;
+        if (config.selectors.detailContent) {
           try {
-            items[i].html = await getDetailHtml(
-              page,
-              items[i].detailUrl,
-              config.selectors.detailContent,
-            );
+            item.html = await getDetailHtml(page, item.detailUrl, config.selectors.detailContent);
           } catch {
-            items[i].detailFailed = true;
+            failed++;
+            detailFailed = true;
           }
-          await delay(1500); // Tránh rate-limit
         }
+        if (!detailFailed) await saveItem(item);
+        delete item.html; // Do not retain hundreds of article bodies in memory.
+        await checkpoint();
+        await delay(1500);
       }
-
       await browser.close();
       browser = null;
     }
 
-    // 3. Ghi vào database với các cột type ARRAY và HTML
-    const d = config.defaults || {};
-    // Ép kiểu mảng cho study_levels, cú pháp postgres là mảng text
-    const studyLevelsArr = normalizeStudyLevels(d.study_levels ?? d.study_level ?? ["unknown"]);
-
-    for (const item of items) {
-      if (item.detailFailed) {
-        failed++;
-        continue;
-      }
-      try {
-        const result = await pool.query(
-          `INSERT INTO scholarships (
-                        title, source_url, country, continent, status, source_name, deadline,
-                        study_levels, original_content_html, content_html, ingestion_origin
-                     )
-                     VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9, 'crawler')
-                     ON CONFLICT (source_url) DO NOTHING
-                     RETURNING id`,
-          [
-            item.title,
-            item.detailUrl,
-            d.country ?? null,
-            d.continent ?? null,
-            config.sourceName,
-            item.deadline ?? null, // Lưu ngày
-            studyLevelsArr, // Array kiểu text[][cite: 7]
-            item.html ?? null, // Preserve original source content for Admin review
-            sanitizeScholarshipHtml(item.html, item.detailUrl), // Safe editable HTML
-          ],
-        );
-        if (result.rowCount > 0) saved++;
-        else skipped++;
-      } catch (err) {
-        failed++;
-        console.error(`❌ Lỗi lưu "${item.title}":`, err.message);
+    if (config.adapter === "uit-forum") {
+      for (const item of items) {
+        await saveItem(item);
+        await checkpoint();
       }
     }
 

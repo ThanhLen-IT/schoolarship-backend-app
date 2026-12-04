@@ -87,6 +87,8 @@ test('crawler saves only article HTML, skips failed detail pages and reports com
   } };
   let currentUrl;
   const fakePage = {
+    async setRequestInterception() {},
+    on() {},
     async goto(value) { currentUrl = value; },
     url() { return currentUrl; },
     async content() {
@@ -135,6 +137,8 @@ test('large crawls skip existing URLs before detail loading and persist partial-
     return { rows: [{ id: 1 }], rowCount: 1 };
   } };
   const fakePage = {
+    async setRequestInterception() {},
+    on() {},
     async goto(url) { navigated.push(url); },
     url: () => 'https://ybox.vn/list',
     async content() {
@@ -165,6 +169,6 @@ test('large crawls skip existing URLs before detail loading and persist partial-
   assert.equal(result.failed, 1);
   assert.equal(result.status, 'completed_with_errors');
   assert.match(result.error, /chưa xác nhận hết danh sách/);
-  const finished = writes.find(write => /UPDATE scholarship_crawl_logs/.test(write.sql));
+  const finished = writes.filter(write => /UPDATE scholarship_crawl_logs/.test(write.sql)).at(-1);
   assert.equal(finished.args[5], result.error);
 });
