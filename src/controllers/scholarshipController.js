@@ -37,11 +37,7 @@ function normalizeStudyLevels(value) {
 
 // Chuẩn hóa mảng majors
 function normalizeMajors(value) {
-  if (!Array.isArray(value)) {
-    throw new Error("majors phải là một mảng.");
-  }
-
-  return [...new Set(value.map((item) => String(item).trim()).filter(Boolean))];
+  return require('../utils/scholarshipMajors').normalizeMajors(value);
 }
 
 // Kiểm tra ID

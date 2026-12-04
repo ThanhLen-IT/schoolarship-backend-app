@@ -30,6 +30,7 @@ test(
       "20261203_admin_community_realtime.sql",
       "20261204_mobile_api_completion.sql",
       "20261204_scholarship_filter_taxonomy.sql",
+      "20261204_scholarship_major_taxonomy.sql",
     ])
       await db.exec(
         await fs.readFile(

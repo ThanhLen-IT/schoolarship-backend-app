@@ -46,7 +46,7 @@ const REQUIRED_FIELDS = [
   'deadline',
   'official_url',
 ];
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 
 function aiError(code, message, status = 400) {
   return Object.assign(new Error(message), {
@@ -160,14 +160,14 @@ function normalizeValue(field, value) {
     throw new Error('Deadline không phải ngày YYYY-MM-DD hợp lệ.');
   if (field === 'study_levels') return normalizeStudyLevels(text);
   if (field === 'majors')
-    return [
+    return require('./scholarshipMajors').normalizeMajors([
       ...new Set(
-        text
+        String(value)
           .split(/[,;\n]/)
           .map((v) => v.trim())
           .filter(Boolean),
       ),
-    ];
+    ]);
   return text;
 }
 
@@ -265,6 +265,9 @@ function processAiOutput(raw, source, original) {
       !continentInEvidence(value, evidence)
     )
       issue = 'Dẫn chứng chưa ghi châu lục; cần đối chiếu quốc gia đến học.';
+    if (field === 'majors' && value && !issue &&
+        !value.every(major => require('./scholarshipMajors').supportedByEvidence(major, evidence)))
+      issue = 'Dẫn chứng chưa xác nhận tất cả ngành được đề xuất; cần kiểm tra lại.';
     if (raw.classification !== 'scholarship')
       issue = 'Bài chưa được xác định rõ là thông báo học bổng.';
     proposals.push({

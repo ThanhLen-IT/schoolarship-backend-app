@@ -1,4 +1,5 @@
 require('dotenv').config({quiet:true});
+const majorTax=require('../src/utils/scholarshipMajors');
 const {canonical,fundingOptions,programOptions}=require('../src/utils/scholarshipTaxonomy');
 function change(row){
  const changes={},warnings=[];
@@ -11,12 +12,17 @@ function change(row){
    else warnings.push('type chưa nhận diện: '+row.type);
   }else if(value!==row[field])changes[field]=value;
  }
+ if(row.majors){
+  const majors=majorTax.normalizeMajors(row.majors,{strict:false});
+  if(JSON.stringify(majors)!==JSON.stringify(row.majors))changes.majors=majors;
+  for(const value of majors)if(!majorTax.isKnown(value))warnings.push('Ngành chưa nhận diện, giữ nguyên: '+value);
+ }
  return {id:row.id,before:row,changes,warnings};
 }
 async function normalize(db,{apply=false}={}){
  await db.query('BEGIN');
  try{
-  const rows=(await db.query('SELECT id,country,continent,type,program_type FROM scholarships ORDER BY id'+(apply?' FOR UPDATE':''))).rows;
+  const rows=(await db.query('SELECT id,country,continent,type,program_type,majors FROM scholarships ORDER BY id'+(apply?' FOR UPDATE':''))).rows;
   const report=rows.map(change).filter(r=>Object.keys(r.changes).length||r.warnings.length);
   if(apply)for(const row of report){
    const keys=Object.keys(row.changes);if(!keys.length)continue;

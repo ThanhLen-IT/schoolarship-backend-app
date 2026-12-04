@@ -147,7 +147,7 @@ function buildFilters(queryParams, publicOnly = false) {
   const major = normalizeText(queryParams.major);
 
   if (major) {
-    addCondition(`EXISTS(SELECT 1 FROM unnest(COALESCE(majors, ARRAY[]::TEXT[])) m WHERE scholarship_fold(m) = ?)`, fold(major));
+    addCondition(`EXISTS(SELECT 1 FROM unnest(COALESCE(majors, ARRAY[]::TEXT[])) m WHERE scholarship_fold(scholarship_filter_value('major',m)) IN (?, 'all_fields'))`, fold(require('./scholarshipMajors').canonicalMajor(major)));
   }
 
   // Admin can focus on exceptions across the entire result set, not only a page.

@@ -36,7 +36,10 @@ exports.filters = async (req, res) => {
   const tax=require('../utils/scholarshipTaxonomy');
   const data=result.rows[0];
   data.countries=[...new Set(data.countries.map(v=>tax.canonical('country',v)))];
-  data.majors=[...new Map(data.majors.map(v=>[tax.fold(v),v.trim()])).values()];
+  const majorTax=require('../utils/scholarshipMajors');
+  data.major_options=majorTax.options(data.majors);
+  data.majors=data.major_options.map(row=>row.label); // Human labels for older clients.
+  data.major_catalog=majorTax.catalog;
   data.types=tax.fundingOptions.map(v=>v.value);
   data.program_types=tax.programOptions.map(v=>v.value);
   data.type_options=tax.fundingOptions; data.program_options=tax.programOptions;
