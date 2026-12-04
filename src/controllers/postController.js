@@ -104,7 +104,7 @@ exports.createPost = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Tiêu đề phải dài 1–255 ký tự và nội dung 1–20000 ký tự!' });
   }
   const scholarshipId = scholarship_id == null ? null : positiveId(scholarship_id);
-  const imageUrl = optionalHttpUrl(image_url);
+  const imageUrl = req.postImageUrl || optionalHttpUrl(image_url);
   if ((scholarship_id != null && !scholarshipId) || imageUrl === undefined) {
     return res.status(400).json({ success: false, message: 'scholarship_id hoặc image_url không hợp lệ!' });
   }
@@ -130,6 +130,7 @@ exports.createPost = async (req, res) => {
     const post = result.rows[0];
     post.mentions = await saveMentions(client, post, mentions, req.user.id, false);
     await client.query('COMMIT');
+    req.postImageCommitted = true;
     return res.status(201).json({ success: true, message: 'Đã gửi bài viết, đang chờ quản trị viên duyệt.', data: post });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
