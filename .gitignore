@@ -438,3 +438,6 @@ uploads/
 media/avatars/
 
 .monitoring-watchdog.json
+
+# Community post image assets (runtime)
+media/posts/

@@ -155,7 +155,7 @@ exports.posts = async (req, res) => {
   await list(
     res,
     'posts p JOIN users u ON u.id=p.author_id',
-    'p.id,p.author_id,p.title,p.content,p.scholarship_id,p.moderation_status,p.moderation_reason,p.moderated_at,p.created_at,u.full_name AS author_name,u.username AS author_username,u.is_active AS author_active',
+    'p.id,p.author_id,p.title,p.content,p.image_url,p.scholarship_id,p.moderation_status,p.moderation_reason,p.moderated_at,p.created_at,u.full_name AS author_name,u.username AS author_username,u.is_active AS author_active',
     `WHERE ($1='' OR p.moderation_status=$1) AND (p.title ILIKE $2 OR p.content ILIKE $2 OR u.username ILIKE $2)`,
     [status, search(req.query.search)],
     p,
