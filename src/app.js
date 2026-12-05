@@ -121,6 +121,9 @@ const notificationDelivery = require('./services/notificationDeliveryService').c
     onError: error => console.error('Không thể chuyển thông báo realtime:', error.code || error.name)
 });
 notificationDelivery.start();
+require('./services/scholarshipReminderService').createScholarshipReminder({
+    db: pool, onError: error => console.error('Không thể tạo nhắc hạn học bổng:', error.code || error.name)
+}).start();
 
 const PORT = process.env.PORT || 5000;
 require('./controllers/scholarshipAiController').startWorker();

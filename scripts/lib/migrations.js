@@ -20,6 +20,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261204_scholarship_filter_taxonomy.sql',
   '20261204_scholarship_major_taxonomy.sql',
   '20261205_home_featured_scholarships.sql',
+  '20261205_notification_completion.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {
