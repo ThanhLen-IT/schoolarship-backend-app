@@ -11,7 +11,9 @@ function loadController(relativePath, dependencies) {
   const sandbox = {
     require(name) {
       if (Object.prototype.hasOwnProperty.call(dependencies, name)) return dependencies[name];
-      if(name==='../utils/scholarshipTaxonomy')return require('../src/utils/scholarshipTaxonomy');
+      if (['../utils/scholarshipTaxonomy', '../utils/homeFeatured', '../utils/scholarshipLifecycle'].includes(name)) {
+        return require('../src/' + name.slice(3));
+      }
       throw new Error('Missing test mock: ' + name);
     },
     module: mod, exports: mod.exports,

@@ -19,6 +19,7 @@ const MIGRATION_FILES = Object.freeze([
   '20261204_mobile_api_completion.sql',
   '20261204_scholarship_filter_taxonomy.sql',
   '20261204_scholarship_major_taxonomy.sql',
+  '20261205_home_featured_scholarships.sql',
 ]);
 
 async function applyMigrations(client, { outerTransaction = false, onApplied = () => {} } = {}) {
