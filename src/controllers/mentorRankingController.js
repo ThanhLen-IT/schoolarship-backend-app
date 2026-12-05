@@ -108,3 +108,6 @@ exports.startRankingCronJob = () => {
   return refreshTimer;
 };
 exports.stopRankingCronJob = () => { clearInterval(refreshTimer); refreshTimer = null; };
+
+// Shared by profile highlights to keep ranks consistent with Top 8.
+exports.rankingQuery = rankingQuery;

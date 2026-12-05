@@ -21,6 +21,7 @@ router.get('/verify/status', verifyToken, mentorController.getMyVerificationStat
 router.post('/verify', verifyToken, uploadEvidence.single('evidence_file'), mentorController.applyMentorVerification);
 
 // 4. Tuyến đường động: Xem chi tiết hồ sơ Mentor theo ID (Đặt sau các route tĩnh)
+router.get('/:id/highlights', require('../controllers/mentorHighlightsController').get);
 router.get('/:id', mentorController.getMentorDetail);
 
 // 5. Tuyến đường động: Đánh giá sao cho Mentor
